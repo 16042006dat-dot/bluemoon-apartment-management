@@ -15,8 +15,6 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     List<Payment> findByApartmentId(Long apartmentId);
 
-    boolean existsByApartmentId(Long apartmentId);
-
     List<Payment> findByStatus(String status);
 
     /** Kiểm tra phiếu thu đã tồn tại chưa (tránh tạo trùng khi generate-all). */
