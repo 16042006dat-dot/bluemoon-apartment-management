@@ -105,6 +105,26 @@ CREATE TABLE IF NOT EXISTS users (
 ) ENGINE = InnoDB;
 
 -- ---------------------------------------------------------------------
+-- Bảng cư dân / nhân khẩu (quản lý chủ hộ, nhân khẩu, tạm trú, tạm vắng)
+-- Khác với bảng users: residents lưu MỌI người sống trong căn hộ (kể cả trẻ em,
+-- người không có tài khoản). Chủ hộ là người có relation = 'Chủ hộ'.
+-- users chỉ lưu người có tài khoản đăng nhập (role USER + apartment_id).
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS residents (
+    id           BIGINT       NOT NULL AUTO_INCREMENT,
+    apartment_id BIGINT       NOT NULL,
+    full_name    VARCHAR(100) NOT NULL,
+    dob          DATE         NULL,                          -- Ngày sinh
+    id_card      VARCHAR(20)  NULL,                          -- Số CCCD/CMND
+    relation     VARCHAR(30)  NOT NULL,                      -- Quan hệ với chủ hộ (Chủ hộ, Vợ, Chồng, Con, Bố, Mẹ...)
+    status       VARCHAR(20)  NOT NULL DEFAULT 'RESIDENT',   -- RESIDENT (Thường trú) / TEMP_AWAY (Tạm vắng) / TEMP_RESIDENT (Tạm trú)
+    created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_residents_apartment FOREIGN KEY (apartment_id) REFERENCES apartments (id) ON DELETE CASCADE,
+    INDEX idx_residents_apartment (apartment_id)
+) ENGINE = InnoDB;
+
+-- ---------------------------------------------------------------------
 -- Giai đoạn 6 - Bước 6.3 (v2.0): Bảng xe gửi của căn hộ
 -- Phí gửi xe / tháng: xe máy 70.000đ, ô tô 1.200.000đ (chỉ tính xe đang gửi).
 -- Loại phí có calculation_method = 'PER_VEHICLE' sẽ tính tiền theo bảng này.
