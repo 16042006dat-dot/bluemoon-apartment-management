@@ -1,4 +1,4 @@
-package com.bluemoon.backend.controller;
+package com.bluemoon.backend.controller.admin;
 
 import com.bluemoon.backend.entity.Payment;
 import com.bluemoon.backend.enums.PaymentStatus;
@@ -12,10 +12,10 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * API thu phí. Logic nghiệp vụ nằm trong PaymentService.
+ * [ADMIN] API thu phí. Logic nghiệp vụ nằm trong PaymentService.
  */
 @RestController
-@RequestMapping("/api/payments")
+@RequestMapping("/api/admin/payments")
 @RequiredArgsConstructor
 public class PaymentController {
 

@@ -1,4 +1,4 @@
-package com.bluemoon.backend.controller;
+package com.bluemoon.backend.controller.admin;
 
 import com.bluemoon.backend.entity.Apartment;
 import com.bluemoon.backend.service.ApartmentService;
@@ -10,16 +10,16 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /**
- * API quản lý căn hộ: xem, thêm, sửa, xóa.
+ * [ADMIN] API quản lý căn hộ: xem, thêm, sửa, xóa.
  */
 @RestController
-@RequestMapping("/api/apartments")
+@RequestMapping("/api/admin/apartments")
 @RequiredArgsConstructor
 public class ApartmentController {
 
     private final ApartmentService apartmentService;
 
-    /** Lấy danh sách căn hộ, có thể lọc theo tầng: GET /api/apartments?floor=12 */
+    /** Lấy danh sách căn hộ, có thể lọc theo tầng: GET /api/admin/apartments?floor=12 */
     @GetMapping
     public List<Apartment> getAll(@RequestParam(required = false) Integer floor) {
         return apartmentService.findAll(floor);

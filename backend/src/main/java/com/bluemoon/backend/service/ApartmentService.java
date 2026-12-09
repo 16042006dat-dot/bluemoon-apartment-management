@@ -7,6 +7,7 @@ import com.bluemoon.backend.exception.ConflictException;
 import com.bluemoon.backend.exception.NotFoundException;
 import com.bluemoon.backend.repository.ApartmentRepository;
 import com.bluemoon.backend.repository.PaymentRepository;
+import com.bluemoon.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,7 @@ public class ApartmentService {
 
     private final ApartmentRepository apartmentRepository;
     private final PaymentRepository paymentRepository;
+    private final UserRepository userRepository;
 
     @Transactional(readOnly = true)
     public List<Apartment> findAll(Integer floor) {
@@ -73,6 +75,9 @@ public class ApartmentService {
         Apartment apartment = findById(id);
         if (paymentRepository.existsByApartmentId(apartment.getId())) {
             throw new ConflictException("Không thể xóa căn hộ đã có phiếu thu: " + apartment.getApartmentCode());
+        }
+        if (userRepository.existsByApartmentId(apartment.getId())) {
+            throw new ConflictException("Không thể xóa căn hộ đang gắn với tài khoản cư dân: " + apartment.getApartmentCode());
         }
         apartmentRepository.delete(apartment);
     }

@@ -1,4 +1,4 @@
-package com.bluemoon.backend.controller;
+package com.bluemoon.backend.controller.admin;
 
 import com.bluemoon.backend.entity.FeeType;
 import com.bluemoon.backend.service.FeeService;
@@ -10,10 +10,10 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /**
- * API loại phí (cần có để Admin chọn khi tạo phiếu thu hàng loạt).
+ * [ADMIN] API loại phí (cần có để Admin chọn khi tạo phiếu thu hàng loạt).
  */
 @RestController
-@RequestMapping("/api/fee-types")
+@RequestMapping("/api/admin/fee-types")
 @RequiredArgsConstructor
 public class FeeTypeController {
 

@@ -1,4 +1,4 @@
-package com.bluemoon.backend.controller;
+package com.bluemoon.backend.controller.admin;
 
 import com.bluemoon.backend.service.StatisticsService;
 import lombok.RequiredArgsConstructor;
@@ -8,18 +8,18 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * API thống kê thu phí.
+ * [ADMIN] API thống kê thu phí.
  */
 @RestController
-@RequestMapping("/api/statistics")
+@RequestMapping("/api/admin/statistics")
 @RequiredArgsConstructor
 public class StatisticsController {
 
     private final StatisticsService statisticsService;
 
     /**
-     * GET /api/statistics/summary            -> tất cả đợt thu
-     * GET /api/statistics/summary?periodId=1 -> 1 đợt thu
+     * GET /api/admin/statistics/summary            -> tất cả đợt thu
+     * GET /api/admin/statistics/summary?periodId=1 -> 1 đợt thu
      */
     @GetMapping("/summary")
     public StatisticsService.Summary summary(@RequestParam(required = false) Long periodId) {
