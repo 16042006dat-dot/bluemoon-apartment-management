@@ -46,7 +46,7 @@ public class ApartmentService {
     @Transactional
     public Apartment create(Apartment request) {
         validate(request);
-        String code = request.getApartmentCode().trim();
+        String code = request.getApartmentCode().trim().toUpperCase(java.util.Locale.ROOT);
         if (apartmentRepository.existsByApartmentCode(code)) {
             throw new ConflictException("Mã căn hộ đã tồn tại: " + code);
         }
@@ -62,7 +62,7 @@ public class ApartmentService {
         validate(request);
         Apartment apartment = findById(id);
 
-        String code = request.getApartmentCode().trim();
+        String code = request.getApartmentCode().trim().toUpperCase(java.util.Locale.ROOT);
         if (!code.equals(apartment.getApartmentCode()) && apartmentRepository.existsByApartmentCode(code)) {
             throw new ConflictException("Mã căn hộ đã tồn tại: " + code);
         }

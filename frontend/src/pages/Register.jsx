@@ -131,7 +131,13 @@ function Register() {
               <Form.Item
                 name="password"
                 label="Mật khẩu"
-                rules={[{ required: true, min: 8, message: 'Mật khẩu tối thiểu 8 ký tự' }]}
+                rules={[
+                  { required: true, message: 'Nhập mật khẩu' },
+                  {
+                    pattern: /^(?=.*\p{L})(?=.*\d).{8,}$/u,
+                    message: 'Mật khẩu tối thiểu 8 ký tự, gồm cả chữ và số',
+                  },
+                ]}
               >
                 <Input.Password prefix={<LockOutlined />} autoComplete="new-password" />
               </Form.Item>

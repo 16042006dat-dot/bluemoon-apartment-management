@@ -3,6 +3,7 @@ package com.bluemoon.backend.controller.admin;
 import com.bluemoon.backend.dto.VehicleRequest;
 import com.bluemoon.backend.entity.Vehicle;
 import com.bluemoon.backend.service.VehicleService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -33,12 +34,12 @@ public class VehicleController {
     }
 
     @PostMapping
-    public ResponseEntity<Vehicle> create(@RequestBody VehicleRequest request) {
+    public ResponseEntity<Vehicle> create(@Valid @RequestBody VehicleRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(vehicleService.create(request));
     }
 
     @PutMapping("/{id}")
-    public Vehicle update(@PathVariable Long id, @RequestBody VehicleRequest request) {
+    public Vehicle update(@PathVariable Long id, @Valid @RequestBody VehicleRequest request) {
         return vehicleService.update(id, request);
     }
 

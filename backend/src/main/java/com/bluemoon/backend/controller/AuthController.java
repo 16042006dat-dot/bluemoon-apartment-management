@@ -7,6 +7,7 @@ import com.bluemoon.backend.dto.SendOtpRequest;
 import com.bluemoon.backend.dto.UserResponse;
 import com.bluemoon.backend.exception.UnauthorizedException;
 import com.bluemoon.backend.service.AuthService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -34,14 +35,14 @@ public class AuthController {
 
     /** POST /api/auth/register/send-otp  { "email": "..." } -> gửi mã OTP 6 số tới email. */
     @PostMapping("/register/send-otp")
-    public Map<String, String> sendRegisterOtp(@RequestBody SendOtpRequest request) {
+    public Map<String, String> sendRegisterOtp(@Valid @RequestBody SendOtpRequest request) {
         authService.sendRegisterOtp(request == null ? null : request.email());
         return Map.of("message", "Đã gửi mã OTP tới email, mã có hiệu lực trong vài phút");
     }
 
     /** POST /api/auth/register  { username, password, fullName, email, otp, apartmentCode } -> tài khoản chờ duyệt. */
     @PostMapping("/register")
-    public ResponseEntity<UserResponse> register(@RequestBody RegisterRequest request) {
+    public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
     }
 

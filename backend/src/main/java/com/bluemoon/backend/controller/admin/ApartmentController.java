@@ -2,7 +2,11 @@ package com.bluemoon.backend.controller.admin;
 
 import com.bluemoon.backend.entity.Apartment;
 import com.bluemoon.backend.service.ApartmentService;
+import com.bluemoon.backend.validation.OnCreate;
+import jakarta.validation.Valid;
+import jakarta.validation.groups.Default;
 import lombok.RequiredArgsConstructor;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -31,12 +35,13 @@ public class ApartmentController {
     }
 
     @PostMapping
-    public ResponseEntity<Apartment> create(@RequestBody Apartment request) {
+    public ResponseEntity<Apartment> create(
+            @Validated({OnCreate.class, Default.class}) @RequestBody Apartment request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(apartmentService.create(request));
     }
 
     @PutMapping("/{id}")
-    public Apartment update(@PathVariable Long id, @RequestBody Apartment request) {
+    public Apartment update(@PathVariable Long id, @Valid @RequestBody Apartment request) {
         return apartmentService.update(id, request);
     }
 
