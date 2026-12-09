@@ -44,6 +44,12 @@
 			<artifactId>spring-boot-starter-webmvc</artifactId>
 		</dependency>
 
+		<!-- Gửi email (mã OTP đăng ký) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-mail</artifactId>
+		</dependency>
+
 		<!-- JWT (JJWT): tạo và giải mã Token đăng nhập -->
 		<dependency>
 			<groupId>io.jsonwebtoken</groupId>

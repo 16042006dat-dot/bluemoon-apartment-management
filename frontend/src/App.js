@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { App as AntApp, Button, ConfigProvider, Flex, Layout, Menu, Tag, Typography } from 'antd';
-import { BarChartOutlined, DollarOutlined, FileTextOutlined, HomeOutlined, LogoutOutlined } from '@ant-design/icons';
+import {
+  BarChartOutlined,
+  DollarOutlined,
+  FileTextOutlined,
+  HomeOutlined,
+  LogoutOutlined,
+  TeamOutlined,
+} from '@ant-design/icons';
 import viVN from 'antd/locale/vi_VN';
 import dayjs from 'dayjs';
 import 'dayjs/locale/vi';
@@ -11,6 +18,8 @@ import Apartments from './pages/Apartments';
 import Payments from './pages/Payments';
 import Statistics from './pages/Statistics';
 import MyPayments from './pages/MyPayments';
+import Register from './pages/Register';
+import Users from './pages/Users';
 
 dayjs.locale('vi');
 
@@ -20,6 +29,7 @@ const ADMIN_MENU = [
   { key: '/apartments', icon: <HomeOutlined />, label: 'Căn hộ' },
   { key: '/payments', icon: <DollarOutlined />, label: 'Thu phí' },
   { key: '/statistics', icon: <BarChartOutlined />, label: 'Thống kê' },
+  { key: '/users', icon: <TeamOutlined />, label: 'Tài khoản' },
 ];
 
 const USER_MENU = [{ key: '/my-payments', icon: <FileTextOutlined />, label: 'Phiếu thu của tôi' }];
@@ -107,12 +117,14 @@ function App() {
           <BrowserRouter>
             <Routes>
               <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
 
               <Route element={<ProtectedRoute role="ADMIN" />}>
                 <Route element={<MainLayout />}>
                   <Route path="/apartments" element={<Apartments />} />
                   <Route path="/payments" element={<Payments />} />
                   <Route path="/statistics" element={<Statistics />} />
+                  <Route path="/users" element={<Users />} />
                 </Route>
               </Route>
 

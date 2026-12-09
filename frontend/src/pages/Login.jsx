@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Alert, Button, Card, Flex, Form, Input, Typography } from 'antd';
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { useAuth } from '../context/AuthContext';
@@ -55,6 +55,9 @@ function Login() {
             Đăng nhập
           </Button>
         </Form>
+        <Typography.Paragraph style={{ textAlign: 'center', marginTop: 16, marginBottom: 0 }}>
+          Cư dân chưa có tài khoản? <Link to="/register">Đăng ký</Link>
+        </Typography.Paragraph>
       </Card>
     </Flex>
   );
