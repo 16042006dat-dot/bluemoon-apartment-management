@@ -1,0 +1,207 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  App,
+  Button,
+  Card,
+  Flex,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Popconfirm,
+  Select,
+  Table,
+  Tag,
+  Typography,
+} from 'antd';
+import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import axiosClient from '../api/axiosClient';
+
+const STATUS_OPTIONS = [
+  { value: 'EMPTY', label: 'Trống' },
+  { value: 'OCCUPIED', label: 'Đang ở' },
+];
+
+function Apartments() {
+  const { message } = App.useApp();
+  const [form] = Form.useForm();
+
+  const [apartments, setApartments] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [floorFilter, setFloorFilter] = useState(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState(null); // null = thêm mới
+  const [saving, setSaving] = useState(false);
+
+  const loadApartments = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = floorFilter ? { floor: floorFilter } : {};
+      setApartments(await axiosClient.get('/apartments', { params }));
+    } catch (err) {
+      message.error(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [floorFilter, message]);
+
+  useEffect(() => {
+    loadApartments();
+  }, [loadApartments]);
+
+  const openCreate = () => {
+    setEditing(null);
+    form.resetFields();
+    form.setFieldsValue({ status: 'EMPTY', numberOfMembers: 0 });
+    setModalOpen(true);
+  };
+
+  const openEdit = (record) => {
+    setEditing(record);
+    form.setFieldsValue(record);
+    setModalOpen(true);
+  };
+
+  const handleSave = async () => {
+    const values = await form.validateFields();
+    setSaving(true);
+    try {
+      if (editing) {
+        await axiosClient.put(`/apartments/${editing.id}`, values);
+        message.success('Đã cập nhật căn hộ');
+      } else {
+        await axiosClient.post('/apartments', values);
+        message.success('Đã thêm căn hộ');
+      }
+      setModalOpen(false);
+      loadApartments();
+    } catch (err) {
+      message.error(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    try {
+      await axiosClient.delete(`/apartments/${id}`);
+      message.success('Đã xóa căn hộ');
+      loadApartments();
+    } catch (err) {
+      message.error(err.message);
+    }
+  };
+
+  const columns = [
+    { title: 'Mã căn hộ', dataIndex: 'apartmentCode', sorter: (a, b) => a.apartmentCode.localeCompare(b.apartmentCode) },
+    { title: 'Tầng', dataIndex: 'floor', width: 80, sorter: (a, b) => a.floor - b.floor },
+    { title: 'Diện tích (m²)', dataIndex: 'area', width: 130, align: 'right' },
+    { title: 'Chủ hộ', dataIndex: 'ownerName' },
+    { title: 'Số điện thoại', dataIndex: 'phoneNumber' },
+    { title: 'Nhân khẩu', dataIndex: 'numberOfMembers', width: 100, align: 'center' },
+    {
+      title: 'Trạng thái',
+      dataIndex: 'status',
+      width: 110,
+      render: (status) =>
+        status === 'OCCUPIED' ? <Tag color="green">Đang ở</Tag> : <Tag>Trống</Tag>,
+    },
+    {
+      title: 'Thao tác',
+      key: 'actions',
+      width: 120,
+      render: (_, record) => (
+        <Flex gap="small">
+          <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} />
+          <Popconfirm
+            title={`Xóa căn hộ ${record.apartmentCode}?`}
+            okText="Xóa"
+            cancelText="Hủy"
+            onConfirm={() => handleDelete(record.id)}
+          >
+            <Button size="small" danger icon={<DeleteOutlined />} />
+          </Popconfirm>
+        </Flex>
+      ),
+    },
+  ];
+
+  return (
+    <Card>
+      <Flex justify="space-between" align="center" wrap gap="middle" style={{ marginBottom: 16 }}>
+        <Typography.Title level={4} style={{ margin: 0 }}>
+          Quản lý căn hộ
+        </Typography.Title>
+        <Flex gap="small">
+          <InputNumber
+            min={1}
+            placeholder="Lọc theo tầng"
+            value={floorFilter}
+            onChange={setFloorFilter}
+            style={{ width: 140 }}
+          />
+          <Button icon={<ReloadOutlined />} onClick={loadApartments}>
+            Tải lại
+          </Button>
+          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            Thêm căn hộ
+          </Button>
+        </Flex>
+      </Flex>
+
+      <Table
+        rowKey="id"
+        columns={columns}
+        dataSource={apartments}
+        loading={loading}
+        pagination={{ pageSize: 10, showTotal: (total) => `Tổng ${total} căn hộ` }}
+      />
+
+      <Modal
+        title={editing ? `Sửa căn hộ ${editing.apartmentCode}` : 'Thêm căn hộ'}
+        open={modalOpen}
+        onOk={handleSave}
+        onCancel={() => setModalOpen(false)}
+        confirmLoading={saving}
+        okText="Lưu"
+        cancelText="Hủy"
+        forceRender
+      >
+        <Form form={form} layout="vertical">
+          <Form.Item name="apartmentCode" label="Mã căn hộ" rules={[{ required: true, message: 'Nhập mã căn hộ' }]}>
+            <Input placeholder="VD: A1201" />
+          </Form.Item>
+          <Flex gap="middle">
+            <Form.Item name="floor" label="Tầng" rules={[{ required: true, message: 'Nhập tầng' }]} style={{ flex: 1 }}>
+              <InputNumber min={1} style={{ width: '100%' }} />
+            </Form.Item>
+            <Form.Item
+              name="area"
+              label="Diện tích (m²)"
+              rules={[{ required: true, message: 'Nhập diện tích' }]}
+              style={{ flex: 1 }}
+            >
+              <InputNumber min={0.01} step={0.5} style={{ width: '100%' }} />
+            </Form.Item>
+          </Flex>
+          <Form.Item name="ownerName" label="Chủ hộ">
+            <Input />
+          </Form.Item>
+          <Form.Item name="phoneNumber" label="Số điện thoại">
+            <Input />
+          </Form.Item>
+          <Flex gap="middle">
+            <Form.Item name="numberOfMembers" label="Số nhân khẩu" style={{ flex: 1 }}>
+              <InputNumber min={0} style={{ width: '100%' }} />
+            </Form.Item>
+            <Form.Item name="status" label="Trạng thái" style={{ flex: 1 }}>
+              <Select options={STATUS_OPTIONS} />
+            </Form.Item>
+          </Flex>
+        </Form>
+      </Modal>
+    </Card>
+  );
+}
+
+export default Apartments;
