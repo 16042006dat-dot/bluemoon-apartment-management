@@ -1,8 +1,15 @@
 import axios from 'axios';
 
+/** Khóa lưu Token và thông tin tài khoản trong localStorage. */
+export const TOKEN_KEY = 'bluemoon_token';
+export const USER_KEY = 'bluemoon_user';
+
+/** Sự kiện phát ra khi Token hết hạn / không hợp lệ, AuthContext sẽ đăng xuất. */
+export const UNAUTHORIZED_EVENT = 'bluemoon:unauthorized';
+
 /**
  * Axios dùng chung để gọi Backend Spring Boot (port 8080).
- * Có thể đổi địa chỉ bằng biến môi trường REACT_APP_API_URL trong file .env
+ * Có thể đổi địa chỉ bằng biến môi trường REACT_APP_API_URL trong file frontend/.env
  */
 const axiosClient = axios.create({
   baseURL: process.env.REACT_APP_API_URL || 'http://localhost:8080/api',
@@ -12,21 +19,36 @@ const axiosClient = axios.create({
   timeout: 15000,
 });
 
-// Request: chỗ để đính kèm JWT Token ở giai đoạn 5
-axiosClient.interceptors.request.use((config) => config);
+// Request: tự động đính kèm "Authorization: Bearer <token>" nếu đã đăng nhập
+axiosClient.interceptors.request.use((config) => {
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
 
 // Response: trả thẳng phần data; khi lỗi thì gom thông báo dễ đọc vào error.message
 axiosClient.interceptors.response.use(
   (response) => response.data,
   (error) => {
+    const status = error.response?.status;
     const data = error.response?.data;
+
+    // Token hết hạn / sai -> báo cho AuthContext đăng xuất (trừ chính request đăng nhập)
+    if (status === 401 && !error.config?.url?.includes('/auth/login')) {
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    }
+
     const message =
       data?.message ||
       data?.error ||
       (error.request && !error.response
         ? 'Không kết nối được tới máy chủ. Kiểm tra Backend đã chạy chưa?'
         : error.message);
-    return Promise.reject(new Error(message));
+    const wrapped = new Error(message);
+    wrapped.status = status;
+    return Promise.reject(wrapped);
   }
 );
 

@@ -37,7 +37,7 @@ function Apartments() {
     setLoading(true);
     try {
       const params = floorFilter ? { floor: floorFilter } : {};
-      setApartments(await axiosClient.get('/apartments', { params }));
+      setApartments(await axiosClient.get('/admin/apartments', { params }));
     } catch (err) {
       message.error(err.message);
     } finally {
@@ -67,10 +67,10 @@ function Apartments() {
     setSaving(true);
     try {
       if (editing) {
-        await axiosClient.put(`/apartments/${editing.id}`, values);
+        await axiosClient.put(`/admin/apartments/${editing.id}`, values);
         message.success('Đã cập nhật căn hộ');
       } else {
-        await axiosClient.post('/apartments', values);
+        await axiosClient.post('/admin/apartments', values);
         message.success('Đã thêm căn hộ');
       }
       setModalOpen(false);
@@ -84,7 +84,7 @@ function Apartments() {
 
   const handleDelete = async (id) => {
     try {
-      await axiosClient.delete(`/apartments/${id}`);
+      await axiosClient.delete(`/admin/apartments/${id}`);
       message.success('Đã xóa căn hộ');
       loadApartments();
     } catch (err) {

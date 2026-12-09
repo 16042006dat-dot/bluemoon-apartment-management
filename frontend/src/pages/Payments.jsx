@@ -16,6 +16,7 @@ import {
 } from 'antd';
 import { DollarOutlined, PlusOutlined, ReloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import axiosClient from '../api/axiosClient';
+import { useAuth } from '../context/AuthContext';
 import { formatDateTime, formatMoney } from '../utils/format';
 
 const METHOD_OPTIONS = [
@@ -31,6 +32,7 @@ const STATUS_OPTIONS = [
 
 function Payments() {
   const { message } = App.useApp();
+  const { user } = useAuth();
   const [generateForm] = Form.useForm();
   const [payForm] = Form.useForm();
   const [feeTypeForm] = Form.useForm();
@@ -51,8 +53,8 @@ function Payments() {
   const loadOptions = useCallback(async () => {
     try {
       const [types, periodList] = await Promise.all([
-        axiosClient.get('/fee-types'),
-        axiosClient.get('/fee-periods'),
+        axiosClient.get('/admin/fee-types'),
+        axiosClient.get('/admin/fee-periods'),
       ]);
       setFeeTypes(types);
       setPeriods(periodList);
@@ -67,7 +69,7 @@ function Payments() {
       const params = {};
       if (periodFilter) params.periodId = periodFilter;
       if (statusFilter) params.status = statusFilter;
-      setPayments(await axiosClient.get('/payments', { params }));
+      setPayments(await axiosClient.get('/admin/payments', { params }));
     } catch (err) {
       message.error(err.message);
     } finally {
@@ -112,13 +114,16 @@ function Payments() {
 
   const openPay = (record) => {
     setPayingRecord(record);
-    openForm('pay', payForm, { amountPaid: Number(record.amountDue) });
+    openForm('pay', payForm, {
+      amountPaid: Number(record.amountDue),
+      collectedBy: user?.fullName || user?.username,
+    });
   };
 
   const handleGenerate = () =>
     submit(
       generateForm,
-      (values) => axiosClient.post('/payments/generate-all', values),
+      (values) => axiosClient.post('/admin/payments/generate-all', values),
       (res) => `Đã tạo ${res.created} phiếu thu, bỏ qua ${res.skipped} phiếu đã có`,
       loadPayments
     );
@@ -126,19 +131,19 @@ function Payments() {
   const handlePay = () =>
     submit(
       payForm,
-      (values) => axiosClient.put(`/payments/${payingRecord.id}/pay`, values),
+      (values) => axiosClient.put(`/admin/payments/${payingRecord.id}/pay`, values),
       'Đã xác nhận thu tiền',
       loadPayments
     );
 
   const handleCreateFeeType = () =>
-    submit(feeTypeForm, (values) => axiosClient.post('/fee-types', values), 'Đã thêm loại phí', loadOptions);
+    submit(feeTypeForm, (values) => axiosClient.post('/admin/fee-types', values), 'Đã thêm loại phí', loadOptions);
 
   const handleCreatePeriod = () =>
     submit(
       periodForm,
       ({ range, ...rest }) =>
-        axiosClient.post('/fee-periods', {
+        axiosClient.post('/admin/fee-periods', {
           ...rest,
           startDate: range[0].format('YYYY-MM-DD'),
           endDate: range[1].format('YYYY-MM-DD'),

@@ -1,31 +1,60 @@
 import { useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { App as AntApp, ConfigProvider, Layout, Menu, Typography } from 'antd';
-import { BarChartOutlined, DollarOutlined, HomeOutlined } from '@ant-design/icons';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { App as AntApp, Button, ConfigProvider, Flex, Layout, Menu, Tag, Typography } from 'antd';
+import { BarChartOutlined, DollarOutlined, FileTextOutlined, HomeOutlined, LogoutOutlined } from '@ant-design/icons';
 import viVN from 'antd/locale/vi_VN';
 import dayjs from 'dayjs';
 import 'dayjs/locale/vi';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import Login, { homePathFor } from './pages/Login';
 import Apartments from './pages/Apartments';
 import Payments from './pages/Payments';
 import Statistics from './pages/Statistics';
+import MyPayments from './pages/MyPayments';
 
 dayjs.locale('vi');
 
 const { Header, Sider, Content } = Layout;
 
-const MENU_ITEMS = [
+const ADMIN_MENU = [
   { key: '/apartments', icon: <HomeOutlined />, label: 'Căn hộ' },
   { key: '/payments', icon: <DollarOutlined />, label: 'Thu phí' },
   { key: '/statistics', icon: <BarChartOutlined />, label: 'Thống kê' },
 ];
 
-/** Khung giao diện: menu bên trái + nội dung trang bên phải. */
+const USER_MENU = [{ key: '/my-payments', icon: <FileTextOutlined />, label: 'Phiếu thu của tôi' }];
+
+/**
+ * Bảo vệ trang: chưa đăng nhập -> chuyển sang /login;
+ * đăng nhập rồi nhưng sai vai trò -> về trang chủ của vai trò đó.
+ */
+function ProtectedRoute({ role }) {
+  const { isAuthenticated, user } = useAuth();
+  const location = useLocation();
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  }
+  if (role && user.role !== role) {
+    return <Navigate to={homePathFor(user)} replace />;
+  }
+  return <Outlet />;
+}
+
+/** Khung giao diện: menu bên trái + header (tên người dùng, đăng xuất) + nội dung trang. */
 function MainLayout() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user, isAdmin, logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
 
-  const selectedKey = MENU_ITEMS.find((item) => location.pathname.startsWith(item.key))?.key;
+  const menuItems = isAdmin ? ADMIN_MENU : USER_MENU;
+  const selectedKey = menuItems.find((item) => location.pathname.startsWith(item.key))?.key;
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login', { replace: true });
+  };
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
@@ -37,37 +66,66 @@ function MainLayout() {
           theme="dark"
           mode="inline"
           selectedKeys={selectedKey ? [selectedKey] : []}
-          items={MENU_ITEMS}
+          items={menuItems}
           onClick={({ key }) => navigate(key)}
         />
       </Sider>
       <Layout>
         <Header style={{ background: '#fff', paddingInline: 24 }}>
-          <Typography.Title level={4} style={{ margin: 0, lineHeight: '64px' }}>
-            Quản lý chung cư BlueMoon
-          </Typography.Title>
+          <Flex justify="space-between" align="center" style={{ height: '100%' }}>
+            <Typography.Title level={4} style={{ margin: 0 }}>
+              Quản lý chung cư BlueMoon
+            </Typography.Title>
+            <Flex align="center" gap="small">
+              <Typography.Text strong>{user?.fullName || user?.username}</Typography.Text>
+              <Tag color={isAdmin ? 'blue' : 'green'}>{isAdmin ? 'Quản trị viên' : 'Cư dân'}</Tag>
+              <Button icon={<LogoutOutlined />} onClick={handleLogout}>
+                Đăng xuất
+              </Button>
+            </Flex>
+          </Flex>
         </Header>
         <Content style={{ margin: 24 }}>
-          <Routes>
-            <Route path="/" element={<Navigate to="/apartments" replace />} />
-            <Route path="/apartments" element={<Apartments />} />
-            <Route path="/payments" element={<Payments />} />
-            <Route path="/statistics" element={<Statistics />} />
-            <Route path="*" element={<Navigate to="/apartments" replace />} />
-          </Routes>
+          <Outlet />
         </Content>
       </Layout>
     </Layout>
   );
 }
 
+/** Đường dẫn "/" và đường dẫn lạ: về trang chủ theo vai trò (hoặc /login). */
+function HomeRedirect() {
+  const { isAuthenticated, user } = useAuth();
+  return <Navigate to={isAuthenticated ? homePathFor(user) : '/login'} replace />;
+}
+
 function App() {
   return (
     <ConfigProvider locale={viVN}>
       <AntApp>
-        <BrowserRouter>
-          <MainLayout />
-        </BrowserRouter>
+        <AuthProvider>
+          <BrowserRouter>
+            <Routes>
+              <Route path="/login" element={<Login />} />
+
+              <Route element={<ProtectedRoute role="ADMIN" />}>
+                <Route element={<MainLayout />}>
+                  <Route path="/apartments" element={<Apartments />} />
+                  <Route path="/payments" element={<Payments />} />
+                  <Route path="/statistics" element={<Statistics />} />
+                </Route>
+              </Route>
+
+              <Route element={<ProtectedRoute role="USER" />}>
+                <Route element={<MainLayout />}>
+                  <Route path="/my-payments" element={<MyPayments />} />
+                </Route>
+              </Route>
+
+              <Route path="*" element={<HomeRedirect />} />
+            </Routes>
+          </BrowserRouter>
+        </AuthProvider>
       </AntApp>
     </ConfigProvider>
   );

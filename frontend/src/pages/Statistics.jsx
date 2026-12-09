@@ -18,7 +18,7 @@ function Statistics() {
     setLoading(true);
     try {
       const params = periodId ? { periodId } : {};
-      setSummary(await axiosClient.get('/statistics/summary', { params }));
+      setSummary(await axiosClient.get('/admin/statistics/summary', { params }));
     } catch (err) {
       message.error(err.message);
     } finally {
@@ -28,7 +28,7 @@ function Statistics() {
 
   useEffect(() => {
     axiosClient
-      .get('/fee-periods')
+      .get('/admin/fee-periods')
       .then(setPeriods)
       .catch((err) => message.error(err.message));
   }, [message]);
