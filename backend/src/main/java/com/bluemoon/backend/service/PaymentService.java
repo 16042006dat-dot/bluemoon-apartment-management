@@ -4,6 +4,7 @@ import com.bluemoon.backend.entity.Apartment;
 import com.bluemoon.backend.entity.FeePeriod;
 import com.bluemoon.backend.entity.FeeType;
 import com.bluemoon.backend.entity.Payment;
+import com.bluemoon.backend.enums.CalculationMethod;
 import com.bluemoon.backend.enums.PaymentStatus;
 import com.bluemoon.backend.exception.BadRequestException;
 import com.bluemoon.backend.exception.ConflictException;
@@ -30,6 +31,7 @@ public class PaymentService {
     private final PaymentRepository paymentRepository;
     private final ApartmentRepository apartmentRepository;
     private final FeeService feeService;
+    private final VehicleService vehicleService;
 
     /** Kết quả tạo phiếu thu hàng loạt. */
     public record GenerateResult(String feeType, String feePeriod, int created, int skipped) {}
@@ -71,11 +73,17 @@ public class PaymentService {
                 skipped++;
                 continue;
             }
+            // Phí gửi xe: căn hộ không có xe đang gửi thì không tạo phiếu
+            BigDecimal amountDue = calculateAmountDue(apartment, feeType);
+            if (feeType.getCalculationMethod() == CalculationMethod.PER_VEHICLE && amountDue.signum() == 0) {
+                skipped++;
+                continue;
+            }
             Payment payment = new Payment();
             payment.setApartment(apartment);
             payment.setFeeType(feeType);
             payment.setFeePeriod(feePeriod);
-            payment.setAmountDue(calculateAmountDue(apartment, feeType));
+            payment.setAmountDue(amountDue);
             payment.setAmountPaid(BigDecimal.ZERO);
             payment.setStatus(PaymentStatus.UNPAID);
             newPayments.add(payment);
@@ -114,6 +122,7 @@ public class PaymentService {
             case PER_M2 -> apartment.getArea().multiply(unitPrice);
             case FIXED -> unitPrice;
             case VOLUNTARY -> BigDecimal.ZERO;
+            case PER_VEHICLE -> vehicleService.calculateMonthlyFee(apartment.getId());
         };
         return amount.setScale(2, RoundingMode.HALF_UP);
     }

@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigat
 import { App as AntApp, Button, ConfigProvider, Flex, Layout, Menu, Tag, Typography } from 'antd';
 import {
   BarChartOutlined,
+  CarOutlined,
   DollarOutlined,
   FileTextOutlined,
   HomeOutlined,
@@ -20,6 +21,7 @@ import Statistics from './pages/Statistics';
 import MyPayments from './pages/MyPayments';
 import Register from './pages/Register';
 import Users from './pages/Users';
+import Vehicles from './pages/Vehicles';
 
 dayjs.locale('vi');
 
@@ -27,6 +29,7 @@ const { Header, Sider, Content } = Layout;
 
 const ADMIN_MENU = [
   { key: '/apartments', icon: <HomeOutlined />, label: 'Căn hộ' },
+  { key: '/vehicles', icon: <CarOutlined />, label: 'Xe gửi' },
   { key: '/payments', icon: <DollarOutlined />, label: 'Thu phí' },
   { key: '/statistics', icon: <BarChartOutlined />, label: 'Thống kê' },
   { key: '/users', icon: <TeamOutlined />, label: 'Tài khoản' },
@@ -122,6 +125,7 @@ function App() {
               <Route element={<ProtectedRoute role="ADMIN" />}>
                 <Route element={<MainLayout />}>
                   <Route path="/apartments" element={<Apartments />} />
+                  <Route path="/vehicles" element={<Vehicles />} />
                   <Route path="/payments" element={<Payments />} />
                   <Route path="/statistics" element={<Statistics />} />
                   <Route path="/users" element={<Users />} />

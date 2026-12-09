@@ -23,6 +23,7 @@ const METHOD_OPTIONS = [
   { value: 'PER_M2', label: 'Theo m² (Diện tích × Đơn giá)' },
   { value: 'FIXED', label: 'Cố định mỗi hộ' },
   { value: 'VOLUNTARY', label: 'Tự nguyện' },
+  { value: 'PER_VEHICLE', label: 'Theo số xe gửi (70.000đ/xe máy, 1.200.000đ/ô tô)' },
 ];
 
 const STATUS_OPTIONS = [
@@ -124,7 +125,7 @@ function Payments() {
     submit(
       generateForm,
       (values) => axiosClient.post('/admin/payments/generate-all', values),
-      (res) => `Đã tạo ${res.created} phiếu thu, bỏ qua ${res.skipped} phiếu đã có`,
+      (res) => `Đã tạo ${res.created} phiếu thu, bỏ qua ${res.skipped} căn (đã có phiếu hoặc không có xe gửi)`,
       loadPayments
     );
 
@@ -315,7 +316,12 @@ function Payments() {
           <Form.Item name="calculationMethod" label="Cách tính">
             <Select options={METHOD_OPTIONS} />
           </Form.Item>
-          <Form.Item name="unitPrice" label="Đơn giá (₫)" rules={[{ required: true, message: 'Nhập đơn giá' }]}>
+          <Form.Item
+            name="unitPrice"
+            label="Đơn giá (₫)"
+            rules={[{ required: true, message: 'Nhập đơn giá' }]}
+            extra="Phí gửi xe (Theo số xe gửi) không dùng đơn giá, có thể nhập 0"
+          >
             <InputNumber min={0} step={1000} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item name="description" label="Mô tả">

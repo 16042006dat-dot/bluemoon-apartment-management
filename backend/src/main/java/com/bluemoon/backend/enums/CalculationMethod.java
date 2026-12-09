@@ -7,7 +7,9 @@ public enum CalculationMethod {
     /** Tiền = Đơn giá (mỗi hộ như nhau). */
     FIXED("Cố định mỗi hộ"),
     /** Khoản tự nguyện: hộ dân tự quyết số tiền khi nộp. */
-    VOLUNTARY("Tự nguyện");
+    VOLUNTARY("Tự nguyện"),
+    /** Phí gửi xe: tổng phí các xe đang gửi của căn hộ (70.000đ/xe máy, 1.200.000đ/ô tô), không dùng Đơn giá. */
+    PER_VEHICLE("Theo số xe gửi");
 
     private final String label;
 

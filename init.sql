@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS fee_types (
     name               VARCHAR(100)  NOT NULL,
     description        VARCHAR(255)  NULL,
     unit_price         DECIMAL(15,2) NOT NULL DEFAULT 0,          -- Đơn giá
-    calculation_method VARCHAR(20)   NOT NULL DEFAULT 'PER_M2',   -- PER_M2 / FIXED / VOLUNTARY
+    calculation_method VARCHAR(20)   NOT NULL DEFAULT 'PER_M2',   -- PER_M2 / FIXED / VOLUNTARY / PER_VEHICLE
     is_mandatory       BOOLEAN       NOT NULL DEFAULT TRUE,       -- FALSE = khoản tự nguyện
     created_at         DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
@@ -102,4 +102,23 @@ CREATE TABLE IF NOT EXISTS users (
     CONSTRAINT uk_users_username UNIQUE (username),
     CONSTRAINT uk_users_email UNIQUE (email),
     CONSTRAINT fk_users_apartment FOREIGN KEY (apartment_id) REFERENCES apartments (id) ON DELETE SET NULL
+) ENGINE = InnoDB;
+
+-- ---------------------------------------------------------------------
+-- Giai đoạn 6 - Bước 6.3 (v2.0): Bảng xe gửi của căn hộ
+-- Phí gửi xe / tháng: xe máy 70.000đ, ô tô 1.200.000đ (chỉ tính xe đang gửi).
+-- Loại phí có calculation_method = 'PER_VEHICLE' sẽ tính tiền theo bảng này.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS vehicles (
+    id            BIGINT      NOT NULL AUTO_INCREMENT,
+    apartment_id  BIGINT      NOT NULL,
+    license_plate VARCHAR(20) NOT NULL,                -- Biển số, viết hoa, không trùng
+    vehicle_type  VARCHAR(20) NOT NULL,                -- MOTORBIKE / CAR
+    brand         VARCHAR(50) NULL,
+    active        BOOLEAN     NOT NULL DEFAULT TRUE,   -- FALSE = đã ngừng gửi
+    created_at    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    CONSTRAINT uk_vehicles_license_plate UNIQUE (license_plate),
+    CONSTRAINT fk_vehicles_apartment FOREIGN KEY (apartment_id) REFERENCES apartments (id),
+    INDEX idx_vehicles_apartment (apartment_id)
 ) ENGINE = InnoDB;

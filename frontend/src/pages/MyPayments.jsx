@@ -2,17 +2,24 @@ import { useEffect, useState } from 'react';
 import { Alert, Card, Descriptions, Flex, Table, Tag, Typography } from 'antd';
 import axiosClient from '../api/axiosClient';
 import { formatDateTime, formatMoney } from '../utils/format';
+import { VEHICLE_TYPES } from './Vehicles';
 
 /** Trang của cư dân: thông tin căn hộ và các phiếu thu của mình. */
 function MyPayments() {
   const [apartment, setApartment] = useState(null);
   const [payments, setPayments] = useState([]);
+  const [vehicles, setVehicles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    Promise.all([axiosClient.get('/user/my-apartment'), axiosClient.get('/user/my-payments')])
-      .then(([apt, list]) => {
+    Promise.all([
+      axiosClient.get('/user/my-apartment'),
+      axiosClient.get('/user/my-payments'),
+      axiosClient.get('/user/my-vehicles'),
+    ])
+      .then(([apt, list, vehicleList]) => {
+        setVehicles(vehicleList);
         setApartment(apt);
         setPayments(list);
       })
@@ -60,6 +67,31 @@ function MyPayments() {
             </Descriptions.Item>
           </Descriptions>
         )}
+      </Card>
+      <Card title="Xe gửi">
+        <Table
+          rowKey="id"
+          size="small"
+          loading={loading}
+          dataSource={vehicles}
+          pagination={false}
+          locale={{ emptyText: 'Căn hộ chưa đăng ký xe gửi' }}
+          columns={[
+            { title: 'Biển số', dataIndex: 'licensePlate' },
+            {
+              title: 'Loại xe',
+              dataIndex: 'vehicleType',
+              render: (type) => <Tag color={VEHICLE_TYPES[type]?.color}>{VEHICLE_TYPES[type]?.label || type}</Tag>,
+            },
+            { title: 'Hãng / mẫu', dataIndex: 'brand' },
+            { title: 'Phí / tháng', dataIndex: 'monthlyFee', align: 'right', render: formatMoney },
+            {
+              title: 'Trạng thái',
+              dataIndex: 'active',
+              render: (isActive) => (isActive ? <Tag color="green">Đang gửi</Tag> : <Tag>Ngừng gửi</Tag>),
+            },
+          ]}
+        />
       </Card>
       <Card title="Phiếu thu">
         <Table rowKey="id" columns={columns} dataSource={payments} loading={loading} pagination={{ pageSize: 10 }} />
