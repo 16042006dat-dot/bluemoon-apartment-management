@@ -1,5 +1,6 @@
 package com.bluemoon.backend.service;
 
+import com.bluemoon.backend.enums.PaymentStatus;
 import com.bluemoon.backend.repository.ApartmentRepository;
 import com.bluemoon.backend.repository.PaymentRepository;
 import lombok.RequiredArgsConstructor;
@@ -33,18 +34,18 @@ public class StatisticsService {
 
     @Transactional(readOnly = true)
     public Summary getSummary(Long periodId) {
-        long paidCount = paymentRepository.countByStatusInPeriod("PAID", periodId);
-        long unpaidCount = paymentRepository.countByStatusInPeriod("UNPAID", periodId);
+        long paidCount = paymentRepository.countByStatusInPeriod(PaymentStatus.PAID, periodId);
+        long unpaidCount = paymentRepository.countByStatusInPeriod(PaymentStatus.UNPAID, periodId);
         return new Summary(
                 periodId,
                 apartmentRepository.count(),
                 paidCount + unpaidCount,
                 paidCount,
                 unpaidCount,
-                paymentRepository.countUnpaidApartments(periodId),
+                paymentRepository.countApartmentsByStatus(PaymentStatus.UNPAID, periodId),
                 paymentRepository.sumAmountDue(periodId),
-                paymentRepository.sumAmountPaid(periodId),
-                paymentRepository.sumAmountUnpaid(periodId)
+                paymentRepository.sumAmountPaidByStatus(PaymentStatus.PAID, periodId),
+                paymentRepository.sumAmountDueByStatus(PaymentStatus.UNPAID, periodId)
         );
     }
 }

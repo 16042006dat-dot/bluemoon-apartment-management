@@ -2,6 +2,7 @@ package com.bluemoon.backend.service;
 
 import com.bluemoon.backend.entity.FeePeriod;
 import com.bluemoon.backend.entity.FeeType;
+import com.bluemoon.backend.enums.CalculationMethod;
 import com.bluemoon.backend.exception.BadRequestException;
 import com.bluemoon.backend.exception.ConflictException;
 import com.bluemoon.backend.exception.NotFoundException;
@@ -13,7 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Nghiệp vụ loại phí và đợt thu.
@@ -22,7 +22,6 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class FeeService {
 
-    private static final Set<String> VALID_METHODS = Set.of("PER_M2", "FIXED", "VOLUNTARY");
 
     private final FeeTypeRepository feeTypeRepository;
     private final FeePeriodRepository feePeriodRepository;
@@ -49,10 +48,8 @@ public class FeeService {
         if (feeTypeRepository.existsByName(name)) {
             throw new ConflictException("Loại phí đã tồn tại: " + name);
         }
-        String method = request.getCalculationMethod() == null ? "PER_M2" : request.getCalculationMethod();
-        if (!VALID_METHODS.contains(method)) {
-            throw new BadRequestException("Cách tính phải là PER_M2, FIXED hoặc VOLUNTARY");
-        }
+        CalculationMethod method = request.getCalculationMethod() == null
+                ? CalculationMethod.PER_M2 : request.getCalculationMethod();
         BigDecimal unitPrice = request.getUnitPrice() == null ? BigDecimal.ZERO : request.getUnitPrice();
         if (unitPrice.compareTo(BigDecimal.ZERO) < 0) {
             throw new BadRequestException("Đơn giá không được âm");
@@ -63,7 +60,7 @@ public class FeeService {
         feeType.setDescription(request.getDescription());
         feeType.setUnitPrice(unitPrice);
         feeType.setCalculationMethod(method);
-        feeType.setMandatory(!"VOLUNTARY".equals(method));
+        feeType.setMandatory(method != CalculationMethod.VOLUNTARY);
         return feeTypeRepository.save(feeType);
     }
 

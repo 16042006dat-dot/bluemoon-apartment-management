@@ -1,6 +1,7 @@
 package com.bluemoon.backend.entity;
 
 import jakarta.persistence.*;
+import com.bluemoon.backend.enums.PaymentStatus;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -50,9 +51,10 @@ public class Payment {
     @Column(name = "amount_paid", nullable = false, precision = 15, scale = 2)
     private BigDecimal amountPaid = BigDecimal.ZERO;
 
-    /** UNPAID / PAID (sẽ chuyển sang Enum PaymentStatus ở giai đoạn 4). */
+    /** Trạng thái phiếu thu: UNPAID / PAID. */
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private String status = "UNPAID";
+    private PaymentStatus status = PaymentStatus.UNPAID;
 
     /** Ngày nộp. */
     @Column(name = "payment_date")

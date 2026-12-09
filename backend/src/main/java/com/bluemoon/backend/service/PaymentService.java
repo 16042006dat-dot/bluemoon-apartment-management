@@ -4,6 +4,7 @@ import com.bluemoon.backend.entity.Apartment;
 import com.bluemoon.backend.entity.FeePeriod;
 import com.bluemoon.backend.entity.FeeType;
 import com.bluemoon.backend.entity.Payment;
+import com.bluemoon.backend.enums.PaymentStatus;
 import com.bluemoon.backend.exception.BadRequestException;
 import com.bluemoon.backend.exception.ConflictException;
 import com.bluemoon.backend.exception.NotFoundException;
@@ -34,12 +35,12 @@ public class PaymentService {
     public record GenerateResult(String feeType, String feePeriod, int created, int skipped) {}
 
     @Transactional(readOnly = true)
-    public List<Payment> findAll(Long periodId, String status) {
+    public List<Payment> findAll(Long periodId, PaymentStatus status) {
         List<Payment> payments = periodId != null
                 ? paymentRepository.findByFeePeriodId(periodId)
                 : paymentRepository.findAll();
-        if (status != null && !status.isBlank()) {
-            payments = payments.stream().filter(p -> status.equalsIgnoreCase(p.getStatus())).toList();
+        if (status != null) {
+            payments = payments.stream().filter(p -> p.getStatus() == status).toList();
         }
         return payments;
     }
@@ -76,7 +77,7 @@ public class PaymentService {
             payment.setFeePeriod(feePeriod);
             payment.setAmountDue(calculateAmountDue(apartment, feeType));
             payment.setAmountPaid(BigDecimal.ZERO);
-            payment.setStatus("UNPAID");
+            payment.setStatus(PaymentStatus.UNPAID);
             newPayments.add(payment);
         }
         paymentRepository.saveAll(newPayments);
@@ -88,7 +89,7 @@ public class PaymentService {
     @Transactional
     public Payment pay(Long id, BigDecimal amountPaid, String collectedBy, String note) {
         Payment payment = findById(id);
-        if ("PAID".equals(payment.getStatus())) {
+        if (payment.getStatus() == PaymentStatus.PAID) {
             throw new ConflictException("Phiếu thu id=" + id + " đã được thanh toán");
         }
         if (amountPaid == null || amountPaid.compareTo(BigDecimal.ZERO) < 0) {
@@ -96,7 +97,7 @@ public class PaymentService {
         }
 
         payment.setAmountPaid(amountPaid.setScale(2, RoundingMode.HALF_UP));
-        payment.setStatus("PAID");
+        payment.setStatus(PaymentStatus.PAID);
         payment.setPaymentDate(LocalDateTime.now());
         payment.setCollectedBy(collectedBy);
         payment.setNote(note);
@@ -110,9 +111,9 @@ public class PaymentService {
     public BigDecimal calculateAmountDue(Apartment apartment, FeeType feeType) {
         BigDecimal unitPrice = feeType.getUnitPrice() == null ? BigDecimal.ZERO : feeType.getUnitPrice();
         BigDecimal amount = switch (feeType.getCalculationMethod()) {
-            case "PER_M2" -> apartment.getArea().multiply(unitPrice);
-            case "FIXED" -> unitPrice;
-            default -> BigDecimal.ZERO;
+            case PER_M2 -> apartment.getArea().multiply(unitPrice);
+            case FIXED -> unitPrice;
+            case VOLUNTARY -> BigDecimal.ZERO;
         };
         return amount.setScale(2, RoundingMode.HALF_UP);
     }

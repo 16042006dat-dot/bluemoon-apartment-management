@@ -1,6 +1,7 @@
 package com.bluemoon.backend.service;
 
 import com.bluemoon.backend.entity.Apartment;
+import com.bluemoon.backend.enums.ApartmentStatus;
 import com.bluemoon.backend.exception.BadRequestException;
 import com.bluemoon.backend.exception.ConflictException;
 import com.bluemoon.backend.exception.NotFoundException;
@@ -12,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Nghiệp vụ quản lý căn hộ.
@@ -21,7 +21,6 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class ApartmentService {
 
-    private static final Set<String> VALID_STATUSES = Set.of("EMPTY", "OCCUPIED");
 
     private final ApartmentRepository apartmentRepository;
     private final PaymentRepository paymentRepository;
@@ -86,7 +85,7 @@ public class ApartmentService {
         target.setOwnerName(source.getOwnerName());
         target.setPhoneNumber(source.getPhoneNumber());
         target.setNumberOfMembers(source.getNumberOfMembers() == null ? 0 : source.getNumberOfMembers());
-        target.setStatus(source.getStatus() == null ? "EMPTY" : source.getStatus());
+        target.setStatus(source.getStatus() == null ? ApartmentStatus.EMPTY : source.getStatus());
     }
 
     private void validate(Apartment request) {
@@ -101,9 +100,6 @@ public class ApartmentService {
         }
         if (request.getNumberOfMembers() != null && request.getNumberOfMembers() < 0) {
             throw new BadRequestException("Số nhân khẩu không được âm");
-        }
-        if (request.getStatus() != null && !VALID_STATUSES.contains(request.getStatus())) {
-            throw new BadRequestException("Trạng thái phải là EMPTY hoặc OCCUPIED");
         }
     }
 }

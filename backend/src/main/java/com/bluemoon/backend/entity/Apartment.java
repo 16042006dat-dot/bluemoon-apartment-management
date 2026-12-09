@@ -1,6 +1,7 @@
 package com.bluemoon.backend.entity;
 
 import jakarta.persistence.*;
+import com.bluemoon.backend.enums.ApartmentStatus;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -44,9 +45,10 @@ public class Apartment {
     @Column(name = "number_of_members", nullable = false)
     private Integer numberOfMembers = 0;
 
-    /** EMPTY / OCCUPIED (sẽ chuyển sang Enum ở giai đoạn 4). */
+    /** Tình trạng cư trú: EMPTY / OCCUPIED. */
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private String status = "EMPTY";
+    private ApartmentStatus status = ApartmentStatus.EMPTY;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

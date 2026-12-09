@@ -1,6 +1,7 @@
 package com.bluemoon.backend.entity;
 
 import jakarta.persistence.*;
+import com.bluemoon.backend.enums.CalculationMethod;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -34,9 +35,10 @@ public class FeeType {
     @Column(name = "unit_price", nullable = false, precision = 15, scale = 2)
     private BigDecimal unitPrice = BigDecimal.ZERO;
 
-    /** PER_M2 / FIXED / VOLUNTARY (sẽ chuyển sang Enum ở giai đoạn 4). */
+    /** Cách tính tiền: PER_M2 / FIXED / VOLUNTARY. */
+    @Enumerated(EnumType.STRING)
     @Column(name = "calculation_method", nullable = false, length = 20)
-    private String calculationMethod = "PER_M2";
+    private CalculationMethod calculationMethod = CalculationMethod.PER_M2;
 
     /** false = khoản đóng góp tự nguyện. */
     @Column(name = "is_mandatory", nullable = false)

@@ -1,6 +1,7 @@
 package com.bluemoon.backend.controller;
 
 import com.bluemoon.backend.entity.Payment;
+import com.bluemoon.backend.enums.PaymentStatus;
 import com.bluemoon.backend.service.PaymentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -29,7 +30,7 @@ public class PaymentController {
     /** Danh sách phiếu thu, lọc theo ?periodId= và/hoặc ?status=PAID|UNPAID */
     @GetMapping
     public List<Payment> getAll(@RequestParam(required = false) Long periodId,
-                                @RequestParam(required = false) String status) {
+                                @RequestParam(required = false) PaymentStatus status) {
         return paymentService.findAll(periodId, status);
     }
 
