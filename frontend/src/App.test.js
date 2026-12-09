@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react';
-import App from './App';
+import { formatDate, formatMoney } from './utils/format';
 
-test('renders learn react link', () => {
-  render(<App />);
-  const linkElement = screen.getByText(/learn react/i);
-  expect(linkElement).toBeInTheDocument();
+test('định dạng tiền VND', () => {
+  expect(formatMoney(1500000).replace(/\s/g, ' ')).toBe('1.500.000 ₫');
+});
+
+test('định dạng ngày dd/MM/yyyy', () => {
+  expect(formatDate('2026-12-01')).toBe('01/12/2026');
 });
