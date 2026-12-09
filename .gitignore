@@ -1,19 +1,32 @@
-# Ignore backend build files
+# ======================= BÍ MẬT - KHÔNG ĐẨY LÊN GIT =======================
+# File .env chứa JWT_SECRET, mật khẩu Database, mật khẩu Admin
+.env
+.env.*
+**/.env
+**/.env.*
+# Nhưng vẫn giữ file mẫu để người khác biết cần điền gì
+!.env.example
+!**/.env.example
+
+# ======================= Backend (Spring Boot / Maven) =======================
 backend/target/
 backend/.mvn/
 backend/mvnw
 backend/mvnw.cmd
+*.log
 
-# Ignore frontend build files
+# ======================= Frontend (React) =======================
 frontend/node_modules/
 frontend/build/
-frontend/.env
+frontend/coverage/
 
-# Ignore IDE files
+# ======================= IDE =======================
 .idea/
 *.iml
+*.iws
+*.ipr
 .vscode/
 
-# Ignore OS files
+# ======================= Hệ điều hành =======================
 .DS_Store
 Thumbs.db
