@@ -81,3 +81,25 @@ CREATE TABLE IF NOT EXISTS payments (
     INDEX idx_payments_status (status),
     INDEX idx_payments_period (fee_period_id)
 ) ENGINE = InnoDB;
+
+-- ---------------------------------------------------------------------
+-- Giai đoạn 5 - Bước 5.1: Bảng tài khoản đăng nhập
+-- Mật khẩu lưu dạng BCrypt, KHÔNG lưu mật khẩu gốc.
+-- Tài khoản ADMIN đầu tiên do Backend tự tạo từ biến môi trường (file .env),
+-- không ghi mật khẩu vào file này.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS users (
+    id           BIGINT       NOT NULL AUTO_INCREMENT,
+    username     VARCHAR(50)  NOT NULL,
+    password     VARCHAR(100) NOT NULL,                -- BCrypt hash
+    full_name    VARCHAR(100) NULL,
+    email        VARCHAR(100) NULL,
+    role         VARCHAR(20)  NOT NULL DEFAULT 'USER', -- ADMIN / USER
+    apartment_id BIGINT       NULL,                    -- Căn hộ của cư dân (USER), NULL với ADMIN
+    enabled      BOOLEAN      NOT NULL DEFAULT TRUE,
+    created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    CONSTRAINT uk_users_username UNIQUE (username),
+    CONSTRAINT uk_users_email UNIQUE (email),
+    CONSTRAINT fk_users_apartment FOREIGN KEY (apartment_id) REFERENCES apartments (id) ON DELETE SET NULL
+) ENGINE = InnoDB;
