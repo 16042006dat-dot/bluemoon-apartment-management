@@ -31,9 +31,18 @@ axiosClient.interceptors.request.use((config) => {
 // Response: trả thẳng phần data; khi lỗi thì gom thông báo dễ đọc vào error.message
 axiosClient.interceptors.response.use(
   (response) => response.data,
-  (error) => {
+  async (error) => {
     const status = error.response?.status;
-    const data = error.response?.data;
+    let data = error.response?.data;
+
+    // Request tải file (responseType blob): lỗi JSON cũng bị trả về dạng Blob -> đọc lại thành object
+    if (data instanceof Blob) {
+      try {
+        data = JSON.parse(await data.text());
+      } catch {
+        data = null;
+      }
+    }
 
     // Token hết hạn / sai -> báo cho AuthContext đăng xuất (trừ chính request đăng nhập)
     if (status === 401 && !error.config?.url?.includes('/auth/login')) {
@@ -48,7 +57,7 @@ axiosClient.interceptors.response.use(
         : error.message);
     const wrapped = new Error(message);
     wrapped.status = status;
-    return Promise.reject(wrapped);
+    throw wrapped;
   }
 );
 

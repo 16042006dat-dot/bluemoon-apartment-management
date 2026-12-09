@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { App, Button, Card, Col, Flex, Progress, Row, Select, Statistic, Typography } from 'antd';
-import { ReloadOutlined } from '@ant-design/icons';
+import { FileExcelOutlined, ReloadOutlined } from '@ant-design/icons';
 import axiosClient from '../api/axiosClient';
 import { formatMoney } from '../utils/format';
 
@@ -13,6 +13,7 @@ function Statistics() {
   const [periods, setPeriods] = useState([]);
   const [periodId, setPeriodId] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const loadSummary = useCallback(async () => {
     setLoading(true);
@@ -25,6 +26,27 @@ function Statistics() {
       setLoading(false);
     }
   }, [periodId, message]);
+
+  /** Tải file Excel báo cáo thu phí (theo đợt đang chọn hoặc tất cả). */
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const params = periodId ? { periodId } : {};
+      const blob = await axiosClient.get('/admin/statistics/export', { params, responseType: 'blob' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = periodId ? `bao-cao-thu-phi-dot-${periodId}.xlsx` : 'bao-cao-thu-phi-tat-ca.xlsx';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      message.error(err.message);
+    } finally {
+      setExporting(false);
+    }
+  };
 
   useEffect(() => {
     axiosClient
@@ -59,6 +81,9 @@ function Statistics() {
             />
             <Button icon={<ReloadOutlined />} onClick={loadSummary}>
               Tải lại
+            </Button>
+            <Button type="primary" icon={<FileExcelOutlined />} loading={exporting} onClick={handleExport}>
+              Xuất Excel
             </Button>
           </Flex>
         </Flex>

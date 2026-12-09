@@ -37,6 +37,12 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
             "WHERE p.status = :status AND (:periodId IS NULL OR p.feePeriod.id = :periodId)")
     BigDecimal sumAmountPaidByStatus(@Param("status") PaymentStatus status, @Param("periodId") Long periodId);
 
+    /** Toàn bộ phiếu thu (kèm căn hộ, loại phí, đợt thu) để xuất Excel, sắp theo đợt -> căn hộ -> loại phí. */
+    @Query("SELECT p FROM Payment p JOIN FETCH p.apartment a JOIN FETCH p.feeType f JOIN FETCH p.feePeriod fp " +
+            "WHERE (:periodId IS NULL OR fp.id = :periodId) " +
+            "ORDER BY fp.startDate DESC, a.apartmentCode ASC, f.name ASC")
+    List<Payment> findForReport(@Param("periodId") Long periodId);
+
     /** Tổng tiền phải nộp của các phiếu có trạng thái status. */
     @Query("SELECT COALESCE(SUM(p.amountDue), 0) FROM Payment p " +
             "WHERE p.status = :status AND (:periodId IS NULL OR p.feePeriod.id = :periodId)")
