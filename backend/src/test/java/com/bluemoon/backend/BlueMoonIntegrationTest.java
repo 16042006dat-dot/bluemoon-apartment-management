@@ -40,7 +40,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         "bluemoon.admin.username=admin",
         "bluemoon.admin.password=TestAdmin123",
         "bluemoon.admin.email=",
-        "bluemoon.seed.enabled=true"
+        "bluemoon.seed.enabled=true",
+        "bluemoon.seed.fees-enabled=false"
 })
 @AutoConfigureMockMvc
 @Transactional

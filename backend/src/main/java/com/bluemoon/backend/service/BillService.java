@@ -120,7 +120,7 @@ public class BillService {
     }
 
     /** Khoản tự nguyện: nộp bao nhiêu cũng là PAID. */
-    static BillStatus statusOf(Bill bill) {
+    public static BillStatus statusOf(Bill bill) {
         boolean hasPaid = bill.getAmountPaid().signum() > 0;
         if (bill.getAmountDue() == null) {
             return hasPaid ? BillStatus.PAID : BillStatus.UNPAID;

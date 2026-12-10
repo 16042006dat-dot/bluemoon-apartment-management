@@ -6,6 +6,7 @@ import com.bluemoon.backend.enums.VehicleType;
 import com.bluemoon.backend.repository.FeeTypeRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 
@@ -14,6 +15,7 @@ import java.math.BigDecimal;
  * Admin đổi đơn giá ở trang Loại phí; khởi động lại không ghi đè.
  */
 @Component
+@Order(2)
 @RequiredArgsConstructor
 public class FeeTypeSeeder implements CommandLineRunner {
 
