@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Alert, Card, Descriptions, Flex, Table, Tag, Typography } from 'antd';
 import axiosClient from '../api/axiosClient';
-import { formatDateTime, formatMoney } from '../utils/format';
-import { VEHICLE_TYPES } from './Vehicles';
+import { formatMoney } from '../utils/format';
+import { BILL_STATUS, RESIDENT_STATUS, VEHICLE_TYPES, renderTag } from '../utils/constants';
 
-/** Trang của cư dân: thông tin căn hộ và các phiếu thu của mình. */
+/** Trang của cư dân: thông tin căn hộ và nhân khẩu, xe gửi, hóa đơn của mình. */
 function MyPayments() {
   const [apartment, setApartment] = useState(null);
-  const [payments, setPayments] = useState([]);
+  const [bills, setBills] = useState([]);
   const [vehicles, setVehicles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -15,34 +15,32 @@ function MyPayments() {
   useEffect(() => {
     Promise.all([
       axiosClient.get('/user/my-apartment'),
-      axiosClient.get('/user/my-payments'),
+      axiosClient.get('/user/my-bills'),
       axiosClient.get('/user/my-vehicles'),
     ])
       .then(([apt, list, vehicleList]) => {
         setVehicles(vehicleList);
         setApartment(apt);
-        setPayments(list);
+        setBills(list);
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
 
-  const unpaidTotal = payments
-    .filter((p) => p.status === 'UNPAID')
-    .reduce((sum, p) => sum + Number(p.amountDue || 0), 0);
+  const unpaidTotal = bills.reduce((sum, bill) => sum + Number(bill.remaining || 0), 0);
 
   const columns = [
-    { title: 'Loại phí', dataIndex: ['feeType', 'name'] },
-    { title: 'Đợt thu', dataIndex: ['feePeriod', 'name'] },
-    { title: 'Phải nộp', dataIndex: 'amountDue', align: 'right', render: formatMoney },
-    { title: 'Đã nộp', dataIndex: 'amountPaid', align: 'right', render: formatMoney },
+    { title: 'Loại phí', dataIndex: 'feeTypeName' },
+    { title: 'Đợt thu', dataIndex: 'feePeriodName' },
     {
-      title: 'Trạng thái',
-      dataIndex: 'status',
-      render: (status) =>
-        status === 'PAID' ? <Tag color="green">Đã đóng</Tag> : <Tag color="red">Chưa đóng</Tag>,
+      title: 'Phải nộp',
+      dataIndex: 'amountDue',
+      align: 'right',
+      render: (value) => (value === null ? 'Tự nguyện' : formatMoney(value)),
     },
-    { title: 'Ngày nộp', dataIndex: 'paymentDate', render: formatDateTime },
+    { title: 'Đã nộp', dataIndex: 'amountPaid', align: 'right', render: formatMoney },
+    { title: 'Còn thiếu', dataIndex: 'remaining', align: 'right', render: formatMoney },
+    { title: 'Trạng thái', dataIndex: 'status', render: renderTag(BILL_STATUS) },
   ];
 
   if (error) {
@@ -68,6 +66,21 @@ function MyPayments() {
           </Descriptions>
         )}
       </Card>
+      <Card title={`Nhân khẩu (${apartment?.numberOfMembers ?? 0})`}>
+        <Table
+          rowKey="id"
+          size="small"
+          loading={loading}
+          dataSource={apartment?.residents || []}
+          pagination={false}
+          locale={{ emptyText: 'Chưa có nhân khẩu' }}
+          columns={[
+            { title: 'Họ tên', dataIndex: 'fullName' },
+            { title: 'Quan hệ', dataIndex: 'relation' },
+            { title: 'Tình trạng', dataIndex: 'status', render: renderTag(RESIDENT_STATUS) },
+          ]}
+        />
+      </Card>
       <Card title="Xe gửi">
         <Table
           rowKey="id"
@@ -81,7 +94,7 @@ function MyPayments() {
             {
               title: 'Loại xe',
               dataIndex: 'vehicleType',
-              render: (type) => <Tag color={VEHICLE_TYPES[type]?.color}>{VEHICLE_TYPES[type]?.label || type}</Tag>,
+              render: renderTag(VEHICLE_TYPES),
             },
             { title: 'Hãng / mẫu', dataIndex: 'brand' },
             { title: 'Phí / tháng', dataIndex: 'monthlyFee', align: 'right', render: formatMoney },
@@ -93,8 +106,8 @@ function MyPayments() {
           ]}
         />
       </Card>
-      <Card title="Phiếu thu">
-        <Table rowKey="id" columns={columns} dataSource={payments} loading={loading} pagination={{ pageSize: 10 }} />
+      <Card title="Hóa đơn">
+        <Table rowKey="id" columns={columns} dataSource={bills} loading={loading} pagination={{ pageSize: 10 }} />
       </Card>
     </Flex>
   );

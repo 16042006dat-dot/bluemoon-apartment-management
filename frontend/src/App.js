@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { App as AntApp, Button, ConfigProvider, Flex, Layout, Menu, Tag, Typography } from 'antd';
+import { App as AntApp, Button, ConfigProvider, Flex, Layout, Menu, Spin, Tag, Typography } from 'antd';
 import {
   BarChartOutlined,
+  CalendarOutlined,
   CarOutlined,
   DollarOutlined,
   FileTextOutlined,
   HomeOutlined,
+  KeyOutlined,
   LogoutOutlined,
   TeamOutlined,
 } from '@ant-design/icons';
@@ -14,10 +16,13 @@ import viVN from 'antd/locale/vi_VN';
 import dayjs from 'dayjs';
 import 'dayjs/locale/vi';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import ChangePasswordModal from './components/ChangePasswordModal';
+import { ROLES } from './utils/constants';
 import Login, { homePathFor } from './pages/Login';
 import Apartments from './pages/Apartments';
-import Payments from './pages/Payments';
-import Statistics from './pages/Statistics';
+import FeePeriodDetail from './pages/FeePeriodDetail';
+import FeePeriods from './pages/FeePeriods';
+import FeeTypes from './pages/FeeTypes';
 import MyPayments from './pages/MyPayments';
 import Register from './pages/Register';
 import Users from './pages/Users';
@@ -25,30 +30,41 @@ import Vehicles from './pages/Vehicles';
 
 dayjs.locale('vi');
 
+// Thư viện biểu đồ khá nặng nên chỉ tải khi mở trang Thống kê
+const Statistics = lazy(() => import('./pages/Statistics'));
+
 const { Header, Sider, Content } = Layout;
 
-const ADMIN_MENU = [
-  { key: '/apartments', icon: <HomeOutlined />, label: 'Căn hộ' },
-  { key: '/vehicles', icon: <CarOutlined />, label: 'Xe gửi' },
-  { key: '/payments', icon: <DollarOutlined />, label: 'Thu phí' },
+const FEE_MENU = [
+  { key: '/fee-types', icon: <DollarOutlined />, label: 'Loại phí' },
+  { key: '/fee-periods', icon: <CalendarOutlined />, label: 'Đợt thu' },
   { key: '/statistics', icon: <BarChartOutlined />, label: 'Thống kê' },
-  { key: '/users', icon: <TeamOutlined />, label: 'Tài khoản' },
 ];
 
-const USER_MENU = [{ key: '/my-payments', icon: <FileTextOutlined />, label: 'Phiếu thu của tôi' }];
+/** Menu bên trái theo vai trò. */
+const MENUS = {
+  ADMIN: [
+    { key: '/apartments', icon: <HomeOutlined />, label: 'Căn hộ' },
+    { key: '/vehicles', icon: <CarOutlined />, label: 'Xe gửi' },
+    ...FEE_MENU,
+    { key: '/users', icon: <TeamOutlined />, label: 'Tài khoản' },
+  ],
+  ACCOUNTANT: FEE_MENU,
+  USER: [{ key: '/my-payments', icon: <FileTextOutlined />, label: 'Căn hộ của tôi' }],
+};
 
 /**
  * Bảo vệ trang: chưa đăng nhập -> chuyển sang /login;
  * đăng nhập rồi nhưng sai vai trò -> về trang chủ của vai trò đó.
  */
-function ProtectedRoute({ role }) {
+function ProtectedRoute({ roles }) {
   const { isAuthenticated, user } = useAuth();
   const location = useLocation();
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
-  if (role && user.role !== role) {
+  if (!roles.includes(user.role)) {
     return <Navigate to={homePathFor(user)} replace />;
   }
   return <Outlet />;
@@ -58,10 +74,11 @@ function ProtectedRoute({ role }) {
 function MainLayout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, isAdmin, logout } = useAuth();
+  const { user, logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
 
-  const menuItems = isAdmin ? ADMIN_MENU : USER_MENU;
+  const menuItems = MENUS[user?.role] || [];
   const selectedKey = menuItems.find((item) => location.pathname.startsWith(item.key))?.key;
 
   const handleLogout = () => {
@@ -91,7 +108,10 @@ function MainLayout() {
             </Typography.Title>
             <Flex align="center" gap="small">
               <Typography.Text strong>{user?.fullName || user?.username}</Typography.Text>
-              <Tag color={isAdmin ? 'blue' : 'green'}>{isAdmin ? 'Quản trị viên' : 'Cư dân'}</Tag>
+              <Tag color={ROLES[user?.role]?.color}>{ROLES[user?.role]?.label}</Tag>
+              <Button icon={<KeyOutlined />} onClick={() => setPasswordOpen(true)}>
+                Đổi mật khẩu
+              </Button>
               <Button icon={<LogoutOutlined />} onClick={handleLogout}>
                 Đăng xuất
               </Button>
@@ -99,9 +119,12 @@ function MainLayout() {
           </Flex>
         </Header>
         <Content style={{ margin: 24 }}>
-          <Outlet />
+          <Suspense fallback={<Spin />}>
+            <Outlet />
+          </Suspense>
         </Content>
       </Layout>
+      <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
     </Layout>
   );
 }
@@ -122,17 +145,24 @@ function App() {
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
 
-              <Route element={<ProtectedRoute role="ADMIN" />}>
+              <Route element={<ProtectedRoute roles={['ADMIN']} />}>
                 <Route element={<MainLayout />}>
                   <Route path="/apartments" element={<Apartments />} />
                   <Route path="/vehicles" element={<Vehicles />} />
-                  <Route path="/payments" element={<Payments />} />
-                  <Route path="/statistics" element={<Statistics />} />
                   <Route path="/users" element={<Users />} />
                 </Route>
               </Route>
 
-              <Route element={<ProtectedRoute role="USER" />}>
+              <Route element={<ProtectedRoute roles={['ADMIN', 'ACCOUNTANT']} />}>
+                <Route element={<MainLayout />}>
+                  <Route path="/fee-types" element={<FeeTypes />} />
+                  <Route path="/fee-periods" element={<FeePeriods />} />
+                  <Route path="/fee-periods/:id" element={<FeePeriodDetail />} />
+                  <Route path="/statistics" element={<Statistics />} />
+                </Route>
+              </Route>
+
+              <Route element={<ProtectedRoute roles={['USER']} />}>
                 <Route element={<MainLayout />}>
                   <Route path="/my-payments" element={<MyPayments />} />
                 </Route>

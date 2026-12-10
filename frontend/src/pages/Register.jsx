@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Alert, Button, Card, Flex, Form, Input, Result, Space, Typography } from 'antd';
 import { HomeOutlined, LockOutlined, MailOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons';
 import axiosClient from '../api/axiosClient';
+import { PASSWORD_RULES, confirmPasswordRules } from '../utils/constants';
 
 const RESEND_SECONDS = 60;
 
@@ -131,13 +132,8 @@ function Register() {
               <Form.Item
                 name="password"
                 label="Mật khẩu"
-                rules={[
-                  { required: true, message: 'Nhập mật khẩu' },
-                  {
-                    pattern: /^(?=.*\p{L})(?=.*\d).{8,}$/u,
-                    message: 'Mật khẩu tối thiểu 8 ký tự, gồm cả chữ và số',
-                  },
-                ]}
+                rules={PASSWORD_RULES}
+                extra="Ban quản lý có thể xem lại mật khẩu này, đừng dùng chung với tài khoản khác"
               >
                 <Input.Password prefix={<LockOutlined />} autoComplete="new-password" />
               </Form.Item>
@@ -145,15 +141,7 @@ function Register() {
                 name="confirm"
                 label="Nhập lại mật khẩu"
                 dependencies={['password']}
-                rules={[
-                  { required: true, message: 'Nhập lại mật khẩu' },
-                  ({ getFieldValue }) => ({
-                    validator: (_, value) =>
-                      !value || value === getFieldValue('password')
-                        ? Promise.resolve()
-                        : Promise.reject(new Error('Mật khẩu nhập lại không khớp')),
-                  }),
-                ]}
+                rules={confirmPasswordRules('password')}
               >
                 <Input.Password prefix={<LockOutlined />} autoComplete="new-password" />
               </Form.Item>

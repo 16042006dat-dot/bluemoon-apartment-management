@@ -3,24 +3,21 @@ import {
   App,
   Button,
   Card,
+  Descriptions,
   Flex,
   Form,
   Input,
   InputNumber,
   Modal,
   Popconfirm,
-  Select,
+  Space,
   Table,
-  Tag,
   Typography,
 } from 'antd';
-import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, TeamOutlined } from '@ant-design/icons';
 import axiosClient from '../api/axiosClient';
-
-const STATUS_OPTIONS = [
-  { value: 'EMPTY', label: 'Trống' },
-  { value: 'OCCUPIED', label: 'Đang ở' },
-];
+import ResidentsModal from '../components/ResidentsModal';
+import { APARTMENT_STATUS, renderTag } from '../utils/constants';
 
 function Apartments() {
   const { message } = App.useApp();
@@ -32,6 +29,7 @@ function Apartments() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null); // null = thêm mới
   const [saving, setSaving] = useState(false);
+  const [residentsOpen, setResidentsOpen] = useState(false);
 
   const loadApartments = useCallback(async () => {
     setLoading(true);
@@ -52,7 +50,6 @@ function Apartments() {
   const openCreate = () => {
     setEditing(null);
     form.resetFields();
-    form.setFieldsValue({ status: 'EMPTY', numberOfMembers: 0 });
     setModalOpen(true);
   };
 
@@ -60,6 +57,12 @@ function Apartments() {
     setEditing(record);
     form.setFieldsValue(record);
     setModalOpen(true);
+  };
+
+  /** Nhân khẩu vừa đổi: cập nhật số liệu trên form đang mở và trên bảng. */
+  const handleResidentsChanged = (apartment) => {
+    setEditing(apartment);
+    setApartments((list) => list.map((a) => (a.id === apartment.id ? apartment : a)));
   };
 
   const handleSave = async () => {
@@ -103,8 +106,7 @@ function Apartments() {
       title: 'Trạng thái',
       dataIndex: 'status',
       width: 110,
-      render: (status) =>
-        status === 'OCCUPIED' ? <Tag color="green">Đang ở</Tag> : <Tag>Trống</Tag>,
+      render: renderTag(APARTMENT_STATUS),
     },
     {
       title: 'Thao tác',
@@ -184,22 +186,34 @@ function Apartments() {
               <InputNumber min={0.01} step={0.5} style={{ width: '100%' }} />
             </Form.Item>
           </Flex>
-          <Form.Item name="ownerName" label="Chủ hộ">
-            <Input />
-          </Form.Item>
           <Form.Item name="phoneNumber" label="Số điện thoại">
             <Input />
           </Form.Item>
-          <Flex gap="middle">
-            <Form.Item name="numberOfMembers" label="Số nhân khẩu" style={{ flex: 1 }}>
-              <InputNumber min={0} style={{ width: '100%' }} />
-            </Form.Item>
-            <Form.Item name="status" label="Trạng thái" style={{ flex: 1 }}>
-              <Select options={STATUS_OPTIONS} />
-            </Form.Item>
-          </Flex>
         </Form>
+        {editing ? (
+          <Descriptions column={1} size="small" bordered>
+            <Descriptions.Item label="Chủ hộ">{editing.ownerName || '-'}</Descriptions.Item>
+            <Descriptions.Item label="Trạng thái">{renderTag(APARTMENT_STATUS)(editing.status)}</Descriptions.Item>
+            <Descriptions.Item label="Nhân khẩu">
+              <Space>
+                <b>{editing.numberOfMembers}</b>
+                <Button size="small" icon={<TeamOutlined />} onClick={() => setResidentsOpen(true)}>
+                  Xem chi tiết
+                </Button>
+              </Space>
+            </Descriptions.Item>
+          </Descriptions>
+        ) : (
+          <Typography.Text type="secondary">Lưu căn hộ xong, bấm Sửa để thêm nhân khẩu và chủ hộ.</Typography.Text>
+        )}
       </Modal>
+
+      <ResidentsModal
+        apartmentId={editing?.id}
+        open={residentsOpen}
+        onClose={() => setResidentsOpen(false)}
+        onChanged={handleResidentsChanged}
+      />
     </Card>
   );
 }

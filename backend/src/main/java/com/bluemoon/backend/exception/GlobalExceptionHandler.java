@@ -73,7 +73,7 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "Dữ liệu gửi lên không đúng định dạng (sai kiểu số, ngày hoặc giá trị trạng thái)", request);
     }
 
-    /** Tham số trên URL sai kiểu (VD: ?status=ABC không thuộc PaymentStatus). */
+    /** Tham số trên URL sai kiểu (VD: ?status=ABC không thuộc BillStatus). */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<Map<String, Object>> handleTypeMismatch(MethodArgumentTypeMismatchException ex,
                                                                   HttpServletRequest request) {

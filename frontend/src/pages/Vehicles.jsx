@@ -19,13 +19,9 @@ import {
 import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import axiosClient from '../api/axiosClient';
 import { formatMoney } from '../utils/format';
+import { VEHICLE_TYPES, renderTag, toOptions } from '../utils/constants';
 
-export const VEHICLE_TYPES = {
-  MOTORBIKE: { label: 'Xe máy', color: 'blue' },
-  CAR: { label: 'Ô tô', color: 'purple' },
-};
-
-/** [ADMIN] Quản lý xe gửi của các căn hộ (v2.0 - phí gửi xe). */
+/** [ADMIN] Quản lý xe gửi của các căn hộ. Tiền gửi xe = số xe đang gửi × đơn giá loại phí tương ứng. */
 function Vehicles() {
   const { message } = App.useApp();
   const [form] = Form.useForm();
@@ -73,7 +69,7 @@ function Vehicles() {
     form.setFieldsValue(
       record
         ? {
-            apartmentId: record.apartment?.id,
+            apartmentId: record.apartmentId,
             licensePlate: record.licensePlate,
             vehicleType: record.vehicleType,
             brand: record.brand,
@@ -114,12 +110,12 @@ function Vehicles() {
   };
 
   const columns = [
-    { title: 'Căn hộ', dataIndex: ['apartment', 'apartmentCode'] },
+    { title: 'Căn hộ', dataIndex: 'apartmentCode' },
     { title: 'Biển số', dataIndex: 'licensePlate' },
     {
       title: 'Loại xe',
       dataIndex: 'vehicleType',
-      render: (type) => <Tag color={VEHICLE_TYPES[type]?.color}>{VEHICLE_TYPES[type]?.label || type}</Tag>,
+      render: renderTag(VEHICLE_TYPES),
     },
     { title: 'Hãng / mẫu', dataIndex: 'brand' },
     { title: 'Phí / tháng', dataIndex: 'monthlyFee', align: 'right', render: formatMoney },
@@ -193,13 +189,13 @@ function Vehicles() {
           <Form.Item name="licensePlate" label="Biển số" rules={[{ required: true, message: 'Nhập biển số' }]}>
             <Input placeholder="VD: 29A-123.45" maxLength={20} />
           </Form.Item>
-          <Form.Item name="vehicleType" label="Loại xe" rules={[{ required: true }]}>
-            <Select
-              options={[
-                { value: 'MOTORBIKE', label: 'Xe máy (70.000đ/tháng)' },
-                { value: 'CAR', label: 'Ô tô (1.200.000đ/tháng)' },
-              ]}
-            />
+          <Form.Item
+            name="vehicleType"
+            label="Loại xe"
+            rules={[{ required: true, message: 'Chọn loại xe' }]}
+            extra="Đơn giá lấy từ trang Loại phí (Phí gửi xe máy, Phí gửi ô tô)"
+          >
+            <Select options={toOptions(VEHICLE_TYPES)} />
           </Form.Item>
           <Form.Item name="brand" label="Hãng / mẫu xe">
             <Input placeholder="VD: Honda Vision" />

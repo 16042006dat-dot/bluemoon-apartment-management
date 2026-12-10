@@ -10,3 +10,21 @@ export const formatDateTime = (value) => (value ? dayjs(value).format('DD/MM/YYY
 
 /** "2026-12-01" -> "01/12/2026" */
 export const formatDate = (value) => (value ? dayjs(value).format('DD/MM/YYYY') : '');
+
+/** 318500.5 -> "318.500,5" (kiểu Việt Nam) */
+export const formatNumberInput = (value) => {
+  const [integer, decimal] = String(value ?? '').split('.');
+  const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return decimal === undefined ? grouped : `${grouped},${decimal}`;
+};
+
+/** "318.500,5" -> "318500.5" */
+export const parseNumberInput = (text) => text.replace(/[^\d,]/g, '').replace(',', '.');
+
+/** Props cho <InputNumber> nhập tiền: hiện dấu chấm ngăn cách hàng nghìn. */
+export const moneyInputProps = {
+  step: 1000,
+  style: { width: '100%' },
+  formatter: formatNumberInput,
+  parser: parseNumberInput,
+};
