@@ -28,18 +28,22 @@ public interface ResidentMapper {
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "apartment", source = "apartment")
     @Mapping(target = "fullName", source = "request.fullName", qualifiedByName = "trim")
+    @Mapping(target = "gender", source = "request.gender", qualifiedByName = "trim")
     @Mapping(target = "idCard", source = "request.idCard", qualifiedByName = "trim")
     @Mapping(target = "relation", source = "request.relation", qualifiedByName = "relation")
     @Mapping(target = "status", source = "request.status", qualifiedByName = "status")
+    @Mapping(target = "tempNote", source = "request.tempNote", qualifiedByName = "trim")
     Resident toEntity(ResidentCreateRequest request, Apartment apartment);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "apartment", ignore = true)
     @Mapping(target = "fullName", qualifiedByName = "trim")
+    @Mapping(target = "gender", qualifiedByName = "trim")
     @Mapping(target = "idCard", qualifiedByName = "trim")
     @Mapping(target = "relation", qualifiedByName = "relation")
     @Mapping(target = "status", qualifiedByName = "status")
+    @Mapping(target = "tempNote", qualifiedByName = "trim")
     void update(ResidentUpdateRequest request, @MappingTarget Resident resident);
 
     @Named("trim")

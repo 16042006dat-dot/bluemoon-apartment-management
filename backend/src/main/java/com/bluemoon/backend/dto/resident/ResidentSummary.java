@@ -8,8 +8,12 @@ public record ResidentSummary(
         Long apartmentId,
         String apartmentCode,
         String fullName,
+        String gender,
         LocalDate dob,
         String idCard,
         String relation,
-        ResidentStatus status
+        ResidentStatus status,
+        LocalDate tempStartDate,
+        LocalDate tempEndDate,
+        String tempNote
 ) {}

@@ -3,7 +3,9 @@ package com.bluemoon.backend.util;
 import com.bluemoon.backend.dto.statistics.ContributionStatistics;
 import com.bluemoon.backend.entity.Bill;
 import com.bluemoon.backend.entity.Payment;
+import com.bluemoon.backend.entity.Resident;
 import com.bluemoon.backend.enums.BillStatus;
+import com.bluemoon.backend.enums.ResidentStatus;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -27,6 +29,12 @@ public final class ExcelExportUtil {
             "Số tiền (VNĐ)", "Người thu", "Ghi chú"};
     private static final int[] PAYMENT_WIDTHS = {6, 13, 12, 22, 18, 16, 24, 30};
 
+    private static final String[] RESIDENT_HEADERS = {
+            "STT", "Mã căn hộ", "Họ tên", "Giới tính", "Ngày sinh", "Số CCCD/CMND",
+            "Quan hệ", "Tình trạng cư trú", "Từ ngày", "Đến ngày", "Ghi chú tạm trú/vắng"
+    };
+    private static final int[] RESIDENT_WIDTHS = {6, 12, 24, 10, 14, 18, 16, 16, 14, 14, 28};
+
     private ExcelExportUtil() {
     }
 
@@ -40,6 +48,62 @@ public final class ExcelExportUtil {
             return out.toByteArray();
         } catch (IOException e) {
             throw new UncheckedIOException("Không tạo được file Excel", e);
+        }
+    }
+
+    /** Xuất báo cáo nhân khẩu & tạm trú/tạm vắng ra Excel (US04). */
+    public static byte[] exportResidentReport(String title, List<Resident> residents) {
+        try (Workbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Styles styles = new Styles(wb);
+            writeResidentSummary(wb.createSheet("Tổng hợp"), styles, title, residents);
+            writeResidents(wb.createSheet("Danh sách nhân khẩu"), styles, residents);
+            wb.write(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Không tạo được file Excel báo cáo nhân khẩu", e);
+        }
+    }
+
+    private static void writeResidentSummary(Sheet sheet, Styles s, String title, List<Resident> residents) {
+        text(sheet.createRow(0), 0, "BÁO CÁO NHÂN KHẨU CHUNG CƯ BLUEMOON", s.title);
+        text(sheet.createRow(1), 0, title, null);
+        Row exported = sheet.createRow(2);
+        text(exported, 0, "Ngày xuất", null);
+        date(exported, 1, LocalDate.now(), s);
+
+        long thuongTru = residents.stream().filter(r -> r.getStatus() == ResidentStatus.RESIDENT).count();
+        long tamTru = residents.stream().filter(r -> r.getStatus() == ResidentStatus.TEMP_RESIDENT).count();
+        long tamVang = residents.stream().filter(r -> r.getStatus() == ResidentStatus.TEMP_AWAY).count();
+        long nam = residents.stream().filter(r -> "Nam".equalsIgnoreCase(r.getGender())).count();
+        long nu = residents.stream().filter(r -> "Nữ".equalsIgnoreCase(r.getGender())).count();
+
+        int r = 4;
+        r = line(sheet, r, s, "Tổng số nhân khẩu", residents.size(), null);
+        r = line(sheet, r, s, "Thường trú", thuongTru, null);
+        r = line(sheet, r, s, "Tạm trú", tamTru, null);
+        r = line(sheet, r, s, "Tạm vắng", tamVang, null);
+        r = line(sheet, r, s, "Giới tính Nam", nam, null);
+        line(sheet, r, s, "Giới tính Nữ", nu, null);
+        sheet.setColumnWidth(0, 26 * 256);
+        sheet.setColumnWidth(1, 18 * 256);
+    }
+
+    private static void writeResidents(Sheet sheet, Styles s, List<Resident> residents) {
+        header(sheet, s, RESIDENT_HEADERS, RESIDENT_WIDTHS, residents.size());
+        int r = 1;
+        for (Resident res : residents) {
+            Row row = sheet.createRow(r);
+            row.createCell(0).setCellValue(r++);
+            text(row, 1, res.getApartment() == null ? "" : res.getApartment().getApartmentCode(), null);
+            text(row, 2, res.getFullName(), null);
+            text(row, 3, res.getGender(), null);
+            date(row, 4, res.getDob(), s);
+            text(row, 5, res.getIdCard(), null);
+            text(row, 6, res.getRelation(), null);
+            text(row, 7, res.getStatus() == null ? "" : res.getStatus().getLabel(), null);
+            date(row, 8, res.getTempStartDate(), s);
+            date(row, 9, res.getTempEndDate(), s);
+            text(row, 10, res.getTempNote(), null);
         }
     }
 
