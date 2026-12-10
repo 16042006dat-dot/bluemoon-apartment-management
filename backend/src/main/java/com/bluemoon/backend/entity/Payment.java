@@ -1,26 +1,18 @@
 package com.bluemoon.backend.entity;
 
 import jakarta.persistence.*;
-import com.bluemoon.backend.enums.PaymentStatus;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/**
- * Phiếu thu: mỗi căn hộ - mỗi loại phí - mỗi đợt thu có đúng 1 phiếu.
- */
+/** Một lần nộp tiền cho hóa đơn. */
 @Entity
-@Table(
-        name = "payments",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uk_payments_apartment_fee_period",
-                columnNames = {"apartment_id", "fee_type_id", "fee_period_id"}
-        )
-)
+@Table(name = "payments")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -31,38 +23,20 @@ public class Payment {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "apartment_id", nullable = false)
-    private Apartment apartment;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "bill_id", nullable = false)
+    private Bill bill;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "fee_type_id", nullable = false)
-    private FeeType feeType;
-
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "fee_period_id", nullable = false)
-    private FeePeriod feePeriod;
-
-    /** Số tiền phải nộp (Diện tích x Đơn giá). */
-    @Column(name = "amount_due", nullable = false, precision = 15, scale = 2)
-    private BigDecimal amountDue = BigDecimal.ZERO;
-
-    /** Số tiền thực nộp (có thể thiếu/thừa với khoản tự nguyện). */
     @Column(name = "amount_paid", nullable = false, precision = 15, scale = 2)
-    private BigDecimal amountPaid = BigDecimal.ZERO;
+    private BigDecimal amountPaid;
 
-    /** Trạng thái phiếu thu: UNPAID / PAID. */
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
-    private PaymentStatus status = PaymentStatus.UNPAID;
+    @Column(name = "payment_date", nullable = false)
+    private LocalDate paymentDate;
 
-    /** Ngày nộp. */
-    @Column(name = "payment_date")
-    private LocalDateTime paymentDate;
-
-    /** Người thu. */
-    @Column(name = "collected_by", length = 100)
-    private String collectedBy;
+    /** Tài khoản đã thu tiền. */
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "collector_id", nullable = false)
+    private User collector;
 
     @Column(length = 255)
     private String note;

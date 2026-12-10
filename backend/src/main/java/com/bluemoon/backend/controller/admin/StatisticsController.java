@@ -1,19 +1,15 @@
 package com.bluemoon.backend.controller.admin;
 
+import com.bluemoon.backend.dto.statistics.ContributionStatistics;
 import com.bluemoon.backend.service.StatisticsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
-/**
- * [ADMIN] API thống kê thu phí.
- */
+/** [ADMIN, ACCOUNTANT] API thống kê thu phí. Bỏ trống feePeriodId = tất cả đợt thu. */
 @RestController
 @RequestMapping("/api/admin/statistics")
 @RequiredArgsConstructor
@@ -21,22 +17,15 @@ public class StatisticsController {
 
     private final StatisticsService statisticsService;
 
-    /**
-     * GET /api/admin/statistics/summary            -> tất cả đợt thu
-     * GET /api/admin/statistics/summary?periodId=1 -> 1 đợt thu
-     */
-    @GetMapping("/summary")
-    public StatisticsService.Summary summary(@RequestParam(required = false) Long periodId) {
-        return statisticsService.getSummary(periodId);
+    /** Tổng thu theo đợt, tỷ lệ đóng góp, danh sách hộ chưa nộp. */
+    @GetMapping("/contributions")
+    public ContributionStatistics contributions(@RequestParam(required = false) Long feePeriodId) {
+        return statisticsService.getContributions(feePeriodId);
     }
 
-    /**
-     * GET /api/admin/statistics/export            -> file Excel tất cả đợt thu
-     * GET /api/admin/statistics/export?periodId=1 -> file Excel 1 đợt thu
-     */
     @GetMapping("/export")
-    public ResponseEntity<byte[]> export(@RequestParam(required = false) Long periodId) {
-        StatisticsService.ExcelFile file = statisticsService.exportExcel(periodId);
+    public ResponseEntity<byte[]> export(@RequestParam(required = false) Long feePeriodId) {
+        StatisticsService.ExcelFile file = statisticsService.exportExcel(feePeriodId);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment().filename(file.fileName()).build().toString())

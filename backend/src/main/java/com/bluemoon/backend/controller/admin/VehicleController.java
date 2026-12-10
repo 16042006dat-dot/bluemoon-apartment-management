@@ -1,51 +1,50 @@
 package com.bluemoon.backend.controller.admin;
 
-import com.bluemoon.backend.dto.VehicleRequest;
-import com.bluemoon.backend.entity.Vehicle;
+import com.bluemoon.backend.dto.vehicle.VehicleCreateRequest;
+import com.bluemoon.backend.dto.vehicle.VehicleDetail;
+import com.bluemoon.backend.dto.vehicle.VehicleFilter;
+import com.bluemoon.backend.dto.vehicle.VehicleSummary;
+import com.bluemoon.backend.dto.vehicle.VehicleUpdateRequest;
 import com.bluemoon.backend.service.VehicleService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
 import java.util.List;
 
-/**
- * [ADMIN] API quản lý xe gửi (v2.0 - phí gửi xe).
- */
+/** [ADMIN] API quản lý xe gửi. */
 @RestController
 @RequestMapping("/api/admin/vehicles")
 @RequiredArgsConstructor
 public class VehicleController {
 
-    private final VehicleService vehicleService;
+    private final VehicleService service;
 
-    /** GET /api/admin/vehicles?apartmentId=5 (bỏ apartmentId để lấy tất cả) */
+    /** Danh sách, lọc bằng các tham số trong VehicleFilter. */
     @GetMapping
-    public List<Vehicle> getAll(@RequestParam(required = false) Long apartmentId) {
-        return vehicleService.findAll(apartmentId);
+    public List<VehicleSummary> getAll(VehicleFilter filter) {
+        return service.findAll(filter);
     }
 
-    /** GET /api/admin/vehicles/fee?apartmentId=5 -> số xe máy, ô tô và tổng phí gửi xe / tháng */
-    @GetMapping("/fee")
-    public VehicleService.VehicleFeeSummary getFee(@RequestParam Long apartmentId) {
-        return vehicleService.getFeeSummary(apartmentId);
+    @GetMapping("/{id}")
+    public VehicleDetail getDetail(@PathVariable Long id) {
+        return service.getDetail(id);
     }
 
     @PostMapping
-    public ResponseEntity<Vehicle> create(@Valid @RequestBody VehicleRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(vehicleService.create(request));
+    @ResponseStatus(HttpStatus.CREATED)
+    public VehicleDetail create(@Valid @RequestBody VehicleCreateRequest request) {
+        return service.create(request);
     }
 
     @PutMapping("/{id}")
-    public Vehicle update(@PathVariable Long id, @Valid @RequestBody VehicleRequest request) {
-        return vehicleService.update(id, request);
+    public VehicleDetail update(@PathVariable Long id, @Valid @RequestBody VehicleUpdateRequest request) {
+        return service.update(id, request);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        vehicleService.delete(id);
-        return ResponseEntity.noContent().build();
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable Long id) {
+        service.delete(id);
     }
 }

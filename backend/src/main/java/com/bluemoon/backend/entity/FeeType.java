@@ -1,7 +1,10 @@
 package com.bluemoon.backend.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import com.bluemoon.backend.enums.CalculationMethod;
+import com.bluemoon.backend.enums.VehicleType;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -37,8 +40,15 @@ public class FeeType {
 
     /** Cách tính tiền: PER_M2 / FIXED / VOLUNTARY. */
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "calculation_method", nullable = false, length = 20)
     private CalculationMethod calculationMethod = CalculationMethod.PER_M2;
+
+    /** Chỉ dùng với FIXED: phí gửi loại xe này, tiền = số xe đang gửi x đơn giá. null = không phải phí gửi xe. */
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "vehicle_type", length = 20)
+    private VehicleType vehicleType;
 
     /** false = khoản đóng góp tự nguyện. */
     @Column(name = "is_mandatory", nullable = false)

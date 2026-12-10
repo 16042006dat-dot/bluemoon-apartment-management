@@ -1,52 +1,50 @@
 package com.bluemoon.backend.controller.admin;
 
-import com.bluemoon.backend.dto.ResidentRequest;
-import com.bluemoon.backend.entity.Resident;
-import com.bluemoon.backend.enums.ResidentStatus;
+import com.bluemoon.backend.dto.resident.ResidentCreateRequest;
+import com.bluemoon.backend.dto.resident.ResidentDetail;
+import com.bluemoon.backend.dto.resident.ResidentFilter;
+import com.bluemoon.backend.dto.resident.ResidentSummary;
+import com.bluemoon.backend.dto.resident.ResidentUpdateRequest;
 import com.bluemoon.backend.service.ResidentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
 import java.util.List;
 
-/**
- * [ADMIN] API quản lý nhân khẩu: chủ hộ, thành viên, tạm trú, tạm vắng.
- */
+/** [ADMIN] API quản lý nhân khẩu; mỗi thay đổi tự cập nhật số nhân khẩu của căn hộ. */
 @RestController
 @RequestMapping("/api/admin/residents")
 @RequiredArgsConstructor
 public class ResidentManagementController {
 
-    private final ResidentService residentService;
+    private final ResidentService service;
 
-    /** GET /api/admin/residents?apartmentId=5&status=TEMP_AWAY (cả 2 tham số đều không bắt buộc) */
+    /** Danh sách, lọc bằng các tham số trong ResidentFilter. */
     @GetMapping
-    public List<Resident> getAll(@RequestParam(required = false) Long apartmentId,
-                                 @RequestParam(required = false) ResidentStatus status) {
-        return residentService.findAll(apartmentId, status);
+    public List<ResidentSummary> getAll(ResidentFilter filter) {
+        return service.findAll(filter);
     }
 
     @GetMapping("/{id}")
-    public Resident getById(@PathVariable Long id) {
-        return residentService.findById(id);
+    public ResidentDetail getDetail(@PathVariable Long id) {
+        return service.getDetail(id);
     }
 
     @PostMapping
-    public ResponseEntity<Resident> create(@Valid @RequestBody ResidentRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(residentService.create(request));
+    @ResponseStatus(HttpStatus.CREATED)
+    public ResidentDetail create(@Valid @RequestBody ResidentCreateRequest request) {
+        return service.create(request);
     }
 
     @PutMapping("/{id}")
-    public Resident update(@PathVariable Long id, @Valid @RequestBody ResidentRequest request) {
-        return residentService.update(id, request);
+    public ResidentDetail update(@PathVariable Long id, @Valid @RequestBody ResidentUpdateRequest request) {
+        return service.update(id, request);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        residentService.delete(id);
-        return ResponseEntity.noContent().build();
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable Long id) {
+        service.delete(id);
     }
 }

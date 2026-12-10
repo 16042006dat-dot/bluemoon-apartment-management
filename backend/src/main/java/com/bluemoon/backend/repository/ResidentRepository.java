@@ -3,18 +3,20 @@ package com.bluemoon.backend.repository;
 import com.bluemoon.backend.entity.Resident;
 import com.bluemoon.backend.enums.ResidentStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
-
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import java.util.List;
 
-@Repository
 public interface ResidentRepository extends JpaRepository<Resident, Long> {
-
-    List<Resident> findAllByOrderByApartmentApartmentCodeAscIdAsc();
 
     List<Resident> findByApartmentIdOrderByIdAsc(Long apartmentId);
 
-    List<Resident> findByStatusOrderByApartmentApartmentCodeAsc(ResidentStatus status);
-
     boolean existsByApartmentId(Long apartmentId);
+
+    @Query("SELECT r FROM Resident r JOIN FETCH r.apartment a WHERE (:apartmentId IS NULL OR a.id = :apartmentId) "
+            + "AND (:status IS NULL OR r.status = :status) "
+            + "AND (:keyword IS NULL OR LOWER(r.fullName) LIKE :keyword OR r.idCard LIKE :keyword) "
+            + "ORDER BY a.apartmentCode, r.id")
+    List<Resident> search(@Param("apartmentId") Long apartmentId, @Param("status") ResidentStatus status,
+                          @Param("keyword") String keyword);
 }

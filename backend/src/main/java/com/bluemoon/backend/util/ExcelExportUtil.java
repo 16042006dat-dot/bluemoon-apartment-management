@@ -1,43 +1,41 @@
 package com.bluemoon.backend.util;
 
+import com.bluemoon.backend.dto.statistics.ContributionStatistics;
+import com.bluemoon.backend.entity.Bill;
 import com.bluemoon.backend.entity.Payment;
-import com.bluemoon.backend.enums.PaymentStatus;
-import com.bluemoon.backend.service.StatisticsService;
+import com.bluemoon.backend.enums.BillStatus;
 import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.util.Date;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Tạo file Excel báo cáo thu phí (Apache POI) gồm 2 sheet:
- *  - "Tổng hợp": số phiếu, số căn còn nợ, tổng phải thu / đã thu / còn nợ
- *  - "Chi tiết": từng phiếu thu
+ * Tạo file Excel báo cáo thu phí gồm 3 sheet:
+ * "Tổng hợp", "Chi tiết" (từng hóa đơn) và "Lịch sử nộp tiền".
  */
 public final class ExcelExportUtil {
 
-    private static final String MONEY_FORMAT = "#,##0";
-    private static final String DATE_TIME_FORMAT = "dd/MM/yyyy HH:mm";
-
-    private static final String[] DETAIL_HEADERS = {
-            "STT", "Đợt thu", "Mã căn hộ", "Tầng", "Chủ hộ", "Loại phí",
-            "Phải nộp (VNĐ)", "Đã nộp (VNĐ)", "Trạng thái", "Ngày nộp", "Người thu", "Ghi chú"
-    };
+    private static final String[] BILL_HEADERS = {"STT", "Loại phí", "Đợt thu", "Mã căn hộ", "Tầng", "Chủ hộ",
+            "Số lượng", "Đơn giá", "Phải nộp (VNĐ)", "Đã nộp (VNĐ)", "Còn thiếu (VNĐ)", "Trạng thái"};
+    private static final int[] BILL_WIDTHS = {6, 22, 18, 12, 7, 24, 10, 14, 16, 16, 16, 16};
+    private static final String[] PAYMENT_HEADERS = {"STT", "Ngày nộp", "Mã căn hộ", "Loại phí", "Đợt thu",
+            "Số tiền (VNĐ)", "Người thu", "Ghi chú"};
+    private static final int[] PAYMENT_WIDTHS = {6, 13, 12, 22, 18, 16, 24, 30};
 
     private ExcelExportUtil() {
     }
 
-    public static byte[] exportPaymentReport(String title, StatisticsService.Summary summary, List<Payment> payments) {
+    public static byte[] exportReport(String title, ContributionStatistics stats, List<Bill> bills, List<Payment> payments) {
         try (Workbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            Styles s = new Styles(wb);
-            writeSummarySheet(wb, s, title, summary);
-            writeDetailSheet(wb, s, payments);
+            Styles styles = new Styles(wb);
+            writeSummary(wb.createSheet("Tổng hợp"), styles, title, stats);
+            writeBills(wb.createSheet("Chi tiết"), styles, bills);
+            writePayments(wb.createSheet("Lịch sử nộp tiền"), styles, payments);
             wb.write(out);
             return out.toByteArray();
         } catch (IOException e) {
@@ -45,156 +43,147 @@ public final class ExcelExportUtil {
         }
     }
 
-    private static void writeSummarySheet(Workbook wb, Styles s, String title, StatisticsService.Summary sum) {
-        Sheet sheet = wb.createSheet("Tổng hợp");
-        Row titleRow = sheet.createRow(0);
-        cell(titleRow, 0, "BÁO CÁO THU PHÍ CHUNG CƯ BLUEMOON", s.title);
-        cell(sheet.createRow(1), 0, title, null);
-        Row timeRow = sheet.createRow(2);
-        cell(timeRow, 0, "Ngày xuất", null);
-        dateCell(timeRow, 1, LocalDateTime.now(), s.dateTime);
+    private static void writeSummary(Sheet sheet, Styles s, String title, ContributionStatistics stats) {
+        text(sheet.createRow(0), 0, "BÁO CÁO THU PHÍ CHUNG CƯ BLUEMOON", s.title);
+        text(sheet.createRow(1), 0, title, null);
+        Row exported = sheet.createRow(2);
+        text(exported, 0, "Ngày xuất", null);
+        date(exported, 1, LocalDate.now(), s);
 
-        Object[][] rows = {
-                {"Tổng số căn hộ", sum.totalApartments(), null},
-                {"Tổng số phiếu thu", sum.totalPayments(), null},
-                {"Số phiếu đã đóng", sum.paidCount(), null},
-                {"Số phiếu chưa đóng", sum.unpaidCount(), null},
-                {"Số căn hộ còn nợ", sum.unpaidApartments(), null},
-                {"Tổng phải thu (VNĐ)", null, sum.totalAmountDue()},
-                {"Tổng đã thu (VNĐ)", null, sum.totalAmountCollected()},
-                {"Tổng còn nợ (VNĐ)", null, sum.totalAmountOutstanding()},
-        };
         int r = 4;
-        for (Object[] data : rows) {
-            Row row = sheet.createRow(r++);
-            cell(row, 0, (String) data[0], s.label);
-            if (data[2] != null) {
-                moneyCell(row, 1, (BigDecimal) data[2], s.money);
-            } else {
-                row.createCell(1).setCellValue(((Number) data[1]).doubleValue());
-            }
-        }
+        r = line(sheet, r, s, "Tổng số căn hộ", stats.totalApartments(), null);
+        r = line(sheet, r, s, "Tổng số hóa đơn", stats.totalBills(), null);
+        r = line(sheet, r, s, "Hóa đơn đã đóng đủ", stats.paidBills(), null);
+        r = line(sheet, r, s, "Hóa đơn chưa đóng đủ", stats.unpaidBills(), null);
+        r = line(sheet, r, s, "Số căn hộ còn nợ", stats.unpaidApartments(), null);
+        r = line(sheet, r, s, "Tổng phải thu (VNĐ)", stats.totalDue(), s.money);
+        r = line(sheet, r, s, "Tổng đã thu (VNĐ)", stats.totalCollected(), s.money);
+        line(sheet, r, s, "Tổng còn nợ (VNĐ)", stats.totalOutstanding(), s.money);
         sheet.setColumnWidth(0, 28 * 256);
         sheet.setColumnWidth(1, 22 * 256);
     }
 
-    private static void writeDetailSheet(Workbook wb, Styles s, List<Payment> payments) {
-        Sheet sheet = wb.createSheet("Chi tiết");
-        Row header = sheet.createRow(0);
-        for (int i = 0; i < DETAIL_HEADERS.length; i++) {
-            cell(header, i, DETAIL_HEADERS[i], s.header);
-        }
+    private static int line(Sheet sheet, int r, Styles s, String label, Number value, CellStyle style) {
+        Row row = sheet.createRow(r);
+        text(row, 0, label, s.bold);
+        number(row, 1, value, style);
+        return r + 1;
+    }
 
+    private static void writeBills(Sheet sheet, Styles s, List<Bill> bills) {
+        header(sheet, s, BILL_HEADERS, BILL_WIDTHS, bills.size());
+        BigDecimal due = BigDecimal.ZERO;
+        BigDecimal paid = BigDecimal.ZERO;
+        BigDecimal remaining = BigDecimal.ZERO;
         int r = 1;
-        BigDecimal totalDue = BigDecimal.ZERO;
-        BigDecimal totalPaid = BigDecimal.ZERO;
-        for (Payment p : payments) {
+        for (Bill bill : bills) {
             Row row = sheet.createRow(r);
-            row.createCell(0).setCellValue(r);
-            cell(row, 1, p.getFeePeriod().getName(), null);
-            cell(row, 2, p.getApartment().getApartmentCode(), null);
-            row.createCell(3).setCellValue(p.getApartment().getFloor() == null ? 0 : p.getApartment().getFloor());
-            cell(row, 4, p.getApartment().getOwnerName(), null);
-            cell(row, 5, p.getFeeType().getName(), null);
-            moneyCell(row, 6, p.getAmountDue(), s.money);
-            moneyCell(row, 7, p.getAmountPaid(), s.money);
-            cell(row, 8, p.getStatus().getLabel(), p.getStatus() == PaymentStatus.PAID ? s.paid : s.unpaid);
-            dateCell(row, 9, p.getPaymentDate(), s.dateTime);
-            cell(row, 10, p.getCollectedBy(), null);
-            cell(row, 11, p.getNote(), null);
-            totalDue = totalDue.add(nz(p.getAmountDue()));
-            totalPaid = totalPaid.add(nz(p.getAmountPaid()));
-            r++;
+            number(row, 0, r++, null);
+            text(row, 1, bill.getFeePeriod().getFeeType().getName(), null);
+            text(row, 2, bill.getFeePeriod().getName(), null);
+            text(row, 3, bill.getApartment().getApartmentCode(), null);
+            number(row, 4, bill.getApartment().getFloor(), null);
+            text(row, 5, bill.getApartment().getOwnerName(), null);
+            number(row, 6, bill.getQuantity(), null);
+            number(row, 7, bill.getAmountDue() == null ? null : bill.getFeePeriod().getUnitPrice(), s.money);
+            number(row, 8, bill.getAmountDue(), s.money);
+            number(row, 9, bill.getAmountPaid(), s.money);
+            number(row, 10, bill.getRemaining(), s.money);
+            text(row, 11, bill.getStatus().getLabel(), bill.getStatus() == BillStatus.PAID ? s.green : s.red);
+            due = due.add(bill.getAmountDue() == null ? BigDecimal.ZERO : bill.getAmountDue());
+            paid = paid.add(bill.getAmountPaid());
+            remaining = remaining.add(bill.getRemaining());
         }
-
         Row total = sheet.createRow(r);
-        cell(total, 5, "TỔNG CỘNG", s.label);
-        moneyCell(total, 6, totalDue, s.moneyBold);
-        moneyCell(total, 7, totalPaid, s.moneyBold);
+        text(total, 5, "TỔNG CỘNG", s.bold);
+        number(total, 8, due, s.moneyBold);
+        number(total, 9, paid, s.moneyBold);
+        number(total, 10, remaining, s.moneyBold);
+    }
 
-        int[] widths = {6, 18, 12, 7, 22, 22, 16, 16, 12, 17, 18, 24};
-        for (int i = 0; i < widths.length; i++) {
+    private static void writePayments(Sheet sheet, Styles s, List<Payment> payments) {
+        header(sheet, s, PAYMENT_HEADERS, PAYMENT_WIDTHS, payments.size());
+        int r = 1;
+        for (Payment payment : payments) {
+            Bill bill = payment.getBill();
+            Row row = sheet.createRow(r);
+            number(row, 0, r++, null);
+            date(row, 1, payment.getPaymentDate(), s);
+            text(row, 2, bill.getApartment().getApartmentCode(), null);
+            text(row, 3, bill.getFeePeriod().getFeeType().getName(), null);
+            text(row, 4, bill.getFeePeriod().getName(), null);
+            number(row, 5, payment.getAmountPaid(), s.money);
+            text(row, 6, payment.getCollector().getFullName() == null
+                    ? payment.getCollector().getUsername() : payment.getCollector().getFullName(), null);
+            text(row, 7, payment.getNote(), null);
+        }
+    }
+
+    private static void header(Sheet sheet, Styles s, String[] headers, int[] widths, int rowCount) {
+        Row row = sheet.createRow(0);
+        for (int i = 0; i < headers.length; i++) {
+            text(row, i, headers[i], s.header);
             sheet.setColumnWidth(i, widths[i] * 256);
         }
         sheet.createFreezePane(0, 1);
-        if (r > 1) {
-            sheet.setAutoFilter(new org.apache.poi.ss.util.CellRangeAddress(0, r - 1, 0, DETAIL_HEADERS.length - 1));
-        }
+        sheet.setAutoFilter(new CellRangeAddress(0, rowCount, 0, headers.length - 1));
     }
 
-    // ----------------------------- Helpers -----------------------------
-
-    private static void cell(Row row, int col, String value, CellStyle style) {
-        Cell c = row.createCell(col);
-        c.setCellValue(value == null ? "" : value);
-        if (style != null) c.setCellStyle(style);
+    private static void text(Row row, int col, String value, CellStyle style) {
+        Cell cell = row.createCell(col);
+        cell.setCellValue(value == null ? "" : value);
+        if (style != null) cell.setCellStyle(style);
     }
 
-    private static void moneyCell(Row row, int col, BigDecimal value, CellStyle style) {
-        Cell c = row.createCell(col);
-        c.setCellValue(nz(value).doubleValue());
-        c.setCellStyle(style);
+    private static void number(Row row, int col, Number value, CellStyle style) {
+        if (value == null) return;
+        Cell cell = row.createCell(col);
+        cell.setCellValue(value.doubleValue());
+        if (style != null) cell.setCellStyle(style);
     }
 
-    private static void dateCell(Row row, int col, LocalDateTime value, CellStyle style) {
-        Cell c = row.createCell(col);
-        if (value != null) {
-            c.setCellValue(Date.from(value.atZone(ZoneId.systemDefault()).toInstant()));
-            c.setCellStyle(style);
-        }
-    }
-
-    private static BigDecimal nz(BigDecimal v) {
-        return v == null ? BigDecimal.ZERO : v;
+    private static void date(Row row, int col, LocalDate value, Styles s) {
+        Cell cell = row.createCell(col);
+        cell.setCellValue(value);
+        cell.setCellStyle(s.date);
     }
 
     /** Gom các style dùng chung (mỗi workbook chỉ nên tạo ít style). */
     private static final class Styles {
-        final CellStyle title, header, label, money, moneyBold, dateTime, paid, unpaid;
+        final CellStyle title, header, bold, money, moneyBold, date, green, red;
 
         Styles(Workbook wb) {
-            DataFormat fmt = wb.createDataFormat();
-
-            Font bold = wb.createFont();
-            bold.setBold(true);
-            Font titleFont = wb.createFont();
-            titleFont.setBold(true);
+            DataFormat format = wb.createDataFormat();
+            Font boldFont = font(wb, true, null);
+            Font titleFont = font(wb, true, null);
             titleFont.setFontHeightInPoints((short) 14);
-            Font white = wb.createFont();
-            white.setBold(true);
-            white.setColor(IndexedColors.WHITE.getIndex());
-            Font green = wb.createFont();
-            green.setColor(IndexedColors.GREEN.getIndex());
-            Font red = wb.createFont();
-            red.setColor(IndexedColors.RED.getIndex());
 
-            title = wb.createCellStyle();
-            title.setFont(titleFont);
-
-            header = wb.createCellStyle();
-            header.setFont(white);
+            title = style(wb, titleFont, null);
+            bold = style(wb, boldFont, null);
+            green = style(wb, font(wb, false, IndexedColors.GREEN), null);
+            red = style(wb, font(wb, false, IndexedColors.RED), null);
+            money = style(wb, null, format.getFormat("#,##0"));
+            moneyBold = style(wb, boldFont, format.getFormat("#,##0"));
+            date = style(wb, null, format.getFormat("dd/MM/yyyy"));
+            header = style(wb, font(wb, true, IndexedColors.WHITE), null);
             header.setFillForegroundColor(IndexedColors.ROYAL_BLUE.getIndex());
             header.setFillPattern(FillPatternType.SOLID_FOREGROUND);
             header.setAlignment(HorizontalAlignment.CENTER);
             header.setWrapText(true);
+        }
 
-            label = wb.createCellStyle();
-            label.setFont(bold);
+        private static Font font(Workbook wb, boolean bold, IndexedColors color) {
+            Font font = wb.createFont();
+            font.setBold(bold);
+            if (color != null) font.setColor(color.getIndex());
+            return font;
+        }
 
-            money = wb.createCellStyle();
-            money.setDataFormat(fmt.getFormat(MONEY_FORMAT));
-
-            moneyBold = wb.createCellStyle();
-            moneyBold.setDataFormat(fmt.getFormat(MONEY_FORMAT));
-            moneyBold.setFont(bold);
-
-            dateTime = wb.createCellStyle();
-            dateTime.setDataFormat(fmt.getFormat(DATE_TIME_FORMAT));
-
-            paid = wb.createCellStyle();
-            paid.setFont(green);
-            unpaid = wb.createCellStyle();
-            unpaid.setFont(red);
+        private static CellStyle style(Workbook wb, Font font, Short dataFormat) {
+            CellStyle style = wb.createCellStyle();
+            if (font != null) style.setFont(font);
+            if (dataFormat != null) style.setDataFormat(dataFormat);
+            return style;
         }
     }
 }

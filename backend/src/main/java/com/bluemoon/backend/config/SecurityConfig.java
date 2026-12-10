@@ -4,6 +4,7 @@ import com.bluemoon.backend.filter.JwtAuthFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -26,8 +27,9 @@ import java.util.List;
 
 /**
  * Cấu hình bảo mật + phân quyền:
- *   /api/auth/login  -> ai cũng gọi được
- *   /api/admin/**    -> chỉ ADMIN (ban quản lý)
+ *   /api/auth/login, /api/auth/register -> ai cũng gọi được
+ *   /api/admin/ fee-types, fee-periods, bills, statistics -> ADMIN, ACCOUNTANT
+ *   /api/admin/** còn lại -> chỉ ADMIN (ban quản lý)
  *   /api/user/**     -> chỉ USER (cư dân)
  *   còn lại          -> phải đăng nhập
  * Chưa đăng nhập / Token sai -> 401, đăng nhập rồi nhưng sai quyền -> 403 (JSON).
@@ -37,6 +39,9 @@ import java.util.List;
 public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
+
+    @Value("${bluemoon.cors.allowed-origins}")
+    private List<String> allowedOrigins;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -50,6 +55,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register", "/api/auth/register/send-otp").permitAll()
+                        .requestMatchers("/api/admin/fee-types/**", "/api/admin/fee-periods/**",
+                                "/api/admin/bills/**", "/api/admin/statistics/**").hasAnyRole("ADMIN", "ACCOUNTANT")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/user/**").hasRole("USER")
                         .anyRequest().authenticated())
@@ -72,11 +79,11 @@ public class SecurityConfig {
         return registration;
     }
 
-    /** Cho phép frontend React (port 3000) gọi API. */
+    /** Cho phép Frontend gọi API; địa chỉ lấy từ CORS_ALLOWED_ORIGINS trong .env. */
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of("http://localhost:3000"));
+        config.setAllowedOrigins(allowedOrigins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);

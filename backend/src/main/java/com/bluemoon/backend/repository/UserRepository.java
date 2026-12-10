@@ -3,14 +3,15 @@ package com.bluemoon.backend.repository;
 import com.bluemoon.backend.entity.User;
 import com.bluemoon.backend.enums.Role;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
-
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import java.util.List;
 import java.util.Optional;
 
-@Repository
 public interface UserRepository extends JpaRepository<User, Long> {
 
-    Optional<User> findByUsername(String username);
+    @Query("SELECT u FROM User u LEFT JOIN FETCH u.apartment WHERE u.username = :username")
+    Optional<User> findByUsername(@Param("username") String username);
 
     boolean existsByUsername(String username);
 
@@ -19,4 +20,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByRole(Role role);
 
     boolean existsByApartmentId(Long apartmentId);
+
+    @Query("SELECT u FROM User u LEFT JOIN FETCH u.apartment a WHERE (:role IS NULL OR u.role = :role) "
+            + "AND (:enabled IS NULL OR u.enabled = :enabled) "
+            + "AND (:keyword IS NULL OR LOWER(u.username) LIKE :keyword OR LOWER(u.fullName) LIKE :keyword "
+            + "OR LOWER(u.email) LIKE :keyword OR LOWER(a.apartmentCode) LIKE :keyword) ORDER BY u.id")
+    List<User> search(@Param("role") Role role, @Param("enabled") Boolean enabled, @Param("keyword") String keyword);
 }

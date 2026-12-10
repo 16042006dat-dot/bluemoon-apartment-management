@@ -3,6 +3,8 @@ package com.bluemoon.backend.entity;
 import com.bluemoon.backend.enums.Role;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -11,7 +13,7 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 
 /**
- * Tài khoản đăng nhập (Admin ban quản lý hoặc cư dân).
+ * Tài khoản đăng nhập (Admin, kế toán hoặc cư dân).
  */
 @Entity
 @Table(name = "users")
@@ -33,6 +35,11 @@ public class User {
     @Column(nullable = false, length = 100)
     private String password;
 
+    /** Mật khẩu mã hóa AES để Admin xem lại (chỉ role USER, xem PasswordVault). Không bao giờ trả ra JSON. */
+    @JsonIgnore
+    @Column(name = "password_encrypted", length = 500)
+    private String passwordEncrypted;
+
     @Column(name = "full_name", length = 100)
     private String fullName;
 
@@ -40,11 +47,12 @@ public class User {
     private String email;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 20)
     private Role role = Role.USER;
 
-    /** Căn hộ của cư dân (role USER); null với ADMIN. */
-    @ManyToOne
+    /** Căn hộ của cư dân (role USER); null với ADMIN / ACCOUNTANT. */
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "apartment_id")
     private Apartment apartment;
 

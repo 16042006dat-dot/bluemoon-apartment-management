@@ -1,25 +1,14 @@
 package com.bluemoon.backend.enums;
 
-import java.math.BigDecimal;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 
-/** Loại xe gửi trong chung cư và phí gửi xe mỗi tháng (v2.0). */
+/** Loại xe gửi. Đơn giá gửi xe nằm ở bảng fee_types, không viết cứng ở đây. */
+@Getter
+@RequiredArgsConstructor
 public enum VehicleType {
-    MOTORBIKE("Xe máy", new BigDecimal("70000")),
-    CAR("Ô tô", new BigDecimal("1200000"));
+    MOTORBIKE("Xe máy"),
+    CAR("Ô tô");
 
     private final String label;
-    private final BigDecimal monthlyFee;
-
-    VehicleType(String label, BigDecimal monthlyFee) {
-        this.label = label;
-        this.monthlyFee = monthlyFee;
-    }
-
-    public String getLabel() {
-        return label;
-    }
-
-    public BigDecimal getMonthlyFee() {
-        return monthlyFee;
-    }
 }

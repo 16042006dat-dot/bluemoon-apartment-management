@@ -2,10 +2,15 @@ package com.bluemoon.backend.config;
 
 import com.bluemoon.backend.entity.Apartment;
 import com.bluemoon.backend.entity.Resident;
+import com.bluemoon.backend.entity.User;
 import com.bluemoon.backend.enums.ApartmentStatus;
 import com.bluemoon.backend.enums.ResidentStatus;
+import com.bluemoon.backend.enums.Role;
 import com.bluemoon.backend.repository.ApartmentRepository;
 import com.bluemoon.backend.repository.ResidentRepository;
+import com.bluemoon.backend.repository.UserRepository;
+import com.bluemoon.backend.service.PasswordService;
+import com.bluemoon.backend.service.PasswordVault;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
@@ -14,9 +19,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.security.SecureRandom;
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.function.Function;
@@ -27,7 +35,9 @@ import java.util.stream.Collectors;
  * Mã căn hộ dạng A{tầng 2 chữ số}{số căn 2 chữ số}, VD: A0101, A0505, A1005.
  * Phần lớn căn hộ có sẵn một hộ gia đình (chủ hộ, vợ/chồng, con, bố mẹ, có người tạm trú / tạm vắng),
  * một số căn để trống (căn 03 của các tầng chẵn và căn 05 của tầng 1, 5, 9).
- * Chỉ tạo những căn / hộ còn thiếu nên chạy lại nhiều lần không bị trùng;
+ * Căn nào có chủ hộ thì tạo luôn 1 tài khoản cư dân, username / mật khẩu / gmail ngẫu nhiên;
+ * Admin xem ở trang Tài khoản, mật khẩu không ghi ra log.
+ * Chỉ tạo những căn / hộ / tài khoản còn thiếu nên chạy lại nhiều lần không bị trùng;
  * dữ liệu sinh theo mã căn hộ nên lần nào chạy cũng ra giống nhau.
  * Tắt bằng bluemoon.seed.enabled=false trong application.properties / .env.
  */
@@ -62,8 +72,13 @@ public class DataSeeder implements CommandLineRunner {
     };
     private static final String[] MOBILE_PREFIXES = {"090", "091", "093", "096", "097", "098", "086", "088", "070", "035"};
 
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
     private final ApartmentRepository apartmentRepository;
     private final ResidentRepository residentRepository;
+    private final UserRepository userRepository;
+    private final PasswordService passwordService;
+    private final PasswordVault passwordVault;
 
     @Override
     @Transactional
@@ -95,8 +110,20 @@ public class DataSeeder implements CommandLineRunner {
             households++;
         }
 
-        log.info("DataSeeder: {} tầng x {} căn = {} căn hộ (tạo mới {}), tạo {} hộ gia đình với {} nhân khẩu",
-                TOTAL_FLOORS, APARTMENTS_PER_FLOOR, seeded.size(), created.size(), households, residents);
+        int accounts = 0;
+        if (passwordVault.isEnabled()) {
+            for (Apartment apartment : seeded) {
+                if (apartment.getOwnerName() != null && !userRepository.existsByApartmentId(apartment.getId())) {
+                    createOwnerAccount(apartment);
+                    accounts++;
+                }
+            }
+        } else {
+            log.warn("DataSeeder: chưa đặt PASSWORD_VIEW_KEY nên không tạo tài khoản chủ hộ (sẽ không ai biết mật khẩu)");
+        }
+
+        log.info("DataSeeder: {} tầng x {} căn = {} căn hộ (tạo mới {}), tạo {} hộ gia đình với {} nhân khẩu, {} tài khoản chủ hộ",
+                TOTAL_FLOORS, APARTMENTS_PER_FLOOR, seeded.size(), created.size(), households, residents, accounts);
     }
 
     static String apartmentCode(int floor, int unit) {
@@ -174,6 +201,44 @@ public class DataSeeder implements CommandLineRunner {
         apartment.setStatus(ApartmentStatus.OCCUPIED);
         apartmentRepository.save(apartment);
         return family.size();
+    }
+
+    /** Tài khoản cho chủ hộ, VD: nguyenvannam4821 / nguyenvannam4821.bluemoon@gmail.com / mật khẩu 10 ký tự. */
+    private void createOwnerAccount(Apartment apartment) {
+        String base = toAscii(apartment.getOwnerName());
+        String username;
+        do {
+            username = base + (1000 + SECURE_RANDOM.nextInt(9000));
+        } while (userRepository.existsByUsername(username));
+
+        User user = new User();
+        user.setUsername(username);
+        user.setFullName(apartment.getOwnerName());
+        user.setEmail(username + ".bluemoon@gmail.com");
+        user.setRole(Role.USER);
+        user.setApartment(apartment);
+        user.setEnabled(true);
+        passwordService.setPassword(user, randomPassword());
+        userRepository.save(user);
+    }
+
+    /** "Nguyễn Đức Nam" -> "nguyenducnam" (tối đa 40 ký tự). */
+    static String toAscii(String name) {
+        String ascii = Normalizer.normalize(name, Normalizer.Form.NFD)
+                .replace('đ', 'd').replace('Đ', 'D')
+                .replaceAll("[^a-zA-Z]", "")
+                .toLowerCase(Locale.ROOT);
+        return ascii.substring(0, Math.min(40, ascii.length()));
+    }
+
+    /** 8 chữ cái + 2 chữ số, bỏ các ký tự dễ nhầm (l, o, 0, 1...). */
+    static String randomPassword() {
+        StringBuilder password = new StringBuilder();
+        for (int i = 0; i < 10; i++) {
+            String chars = i < 8 ? "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ" : "23456789";
+            password.append(chars.charAt(SECURE_RANDOM.nextInt(chars.length())));
+        }
+        return password.toString();
     }
 
     private static Resident person(Random rnd, Apartment apartment, String lastName, boolean male,

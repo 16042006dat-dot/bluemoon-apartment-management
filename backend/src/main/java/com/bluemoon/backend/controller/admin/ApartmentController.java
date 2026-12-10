@@ -1,53 +1,50 @@
 package com.bluemoon.backend.controller.admin;
 
-import com.bluemoon.backend.entity.Apartment;
+import com.bluemoon.backend.dto.apartment.ApartmentCreateRequest;
+import com.bluemoon.backend.dto.apartment.ApartmentDetail;
+import com.bluemoon.backend.dto.apartment.ApartmentFilter;
+import com.bluemoon.backend.dto.apartment.ApartmentSummary;
+import com.bluemoon.backend.dto.apartment.ApartmentUpdateRequest;
 import com.bluemoon.backend.service.ApartmentService;
-import com.bluemoon.backend.validation.OnCreate;
 import jakarta.validation.Valid;
-import jakarta.validation.groups.Default;
 import lombok.RequiredArgsConstructor;
-import org.springframework.validation.annotation.Validated;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
 import java.util.List;
 
-/**
- * [ADMIN] API quản lý căn hộ: xem, thêm, sửa, xóa.
- */
+/** [ADMIN] API quản lý căn hộ. Chi tiết căn hộ có kèm danh sách nhân khẩu. */
 @RestController
 @RequestMapping("/api/admin/apartments")
 @RequiredArgsConstructor
 public class ApartmentController {
 
-    private final ApartmentService apartmentService;
+    private final ApartmentService service;
 
-    /** Lấy danh sách căn hộ, có thể lọc theo tầng: GET /api/admin/apartments?floor=12 */
+    /** Danh sách, lọc bằng các tham số trong ApartmentFilter. */
     @GetMapping
-    public List<Apartment> getAll(@RequestParam(required = false) Integer floor) {
-        return apartmentService.findAll(floor);
+    public List<ApartmentSummary> getAll(ApartmentFilter filter) {
+        return service.findAll(filter);
     }
 
     @GetMapping("/{id}")
-    public Apartment getById(@PathVariable Long id) {
-        return apartmentService.findById(id);
+    public ApartmentDetail getDetail(@PathVariable Long id) {
+        return service.getDetail(id);
     }
 
     @PostMapping
-    public ResponseEntity<Apartment> create(
-            @Validated({OnCreate.class, Default.class}) @RequestBody Apartment request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(apartmentService.create(request));
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApartmentDetail create(@Valid @RequestBody ApartmentCreateRequest request) {
+        return service.create(request);
     }
 
     @PutMapping("/{id}")
-    public Apartment update(@PathVariable Long id, @Valid @RequestBody Apartment request) {
-        return apartmentService.update(id, request);
+    public ApartmentDetail update(@PathVariable Long id, @Valid @RequestBody ApartmentUpdateRequest request) {
+        return service.update(id, request);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        apartmentService.delete(id);
-        return ResponseEntity.noContent().build();
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable Long id) {
+        service.delete(id);
     }
 }

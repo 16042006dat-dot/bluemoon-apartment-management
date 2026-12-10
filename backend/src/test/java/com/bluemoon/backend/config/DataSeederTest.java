@@ -2,11 +2,17 @@ package com.bluemoon.backend.config;
 
 import com.bluemoon.backend.entity.Apartment;
 import com.bluemoon.backend.entity.Resident;
+import com.bluemoon.backend.entity.User;
 import com.bluemoon.backend.enums.ApartmentStatus;
 import com.bluemoon.backend.repository.ApartmentRepository;
 import com.bluemoon.backend.repository.ResidentRepository;
+import com.bluemoon.backend.repository.UserRepository;
+import com.bluemoon.backend.service.PasswordService;
+import com.bluemoon.backend.service.PasswordVault;
 import com.bluemoon.backend.validation.PhoneNumberValidator;
+import com.bluemoon.backend.validation.StrongPasswordValidator;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +32,7 @@ class DataSeederTest {
     void seeds50ApartmentsOn10FloorsWithHouseholds() {
         ApartmentRepository apartmentRepo = mock(ApartmentRepository.class);
         ResidentRepository residentRepo = mock(ResidentRepository.class);
+        UserRepository userRepo = mock(UserRepository.class);
         AtomicLong ids = new AtomicLong();
         List<Resident> savedResidents = new ArrayList<>();
 
@@ -41,7 +48,27 @@ class DataSeederTest {
             return null;
         });
 
-        new DataSeeder(apartmentRepo, residentRepo).run();
+        List<User> accounts = new ArrayList<>();
+        when(userRepo.save(any(User.class))).thenAnswer(inv -> {
+            accounts.add(inv.getArgument(0));
+            return inv.getArgument(0);
+        });
+        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4);
+        PasswordVault vault = new PasswordVault("k".repeat(32));
+        new DataSeeder(apartmentRepo, residentRepo, userRepo, new PasswordService(encoder, vault), vault).run();
+
+        // mỗi căn có chủ hộ có đúng 1 tài khoản, đăng nhập được bằng mật khẩu Admin xem lại
+        assertEquals(42, accounts.size());
+        assertEquals(42, accounts.stream().map(User::getApartment).distinct().count());
+        for (User user : accounts) {
+            String password = vault.decrypt(user.getPasswordEncrypted());
+            assertTrue(new StrongPasswordValidator().isValid(password, null));
+            assertTrue(encoder.matches(password, user.getPassword()));
+            assertTrue(user.getUsername().matches("[a-z]+[0-9]{4}"), user.getUsername());
+            assertEquals(user.getUsername() + ".bluemoon@gmail.com", user.getEmail());
+            assertEquals(user.getApartment().getOwnerName(), user.getFullName());
+        }
+        assertEquals("nguyenducdat", DataSeeder.toAscii("Nguyễn Đức Đạt"));
 
         // 50 căn hộ, mỗi tầng 5 căn
         assertEquals(50, ids.get());

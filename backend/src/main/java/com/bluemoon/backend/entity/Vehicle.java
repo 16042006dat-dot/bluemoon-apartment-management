@@ -2,12 +2,13 @@ package com.bluemoon.backend.entity;
 
 import com.bluemoon.backend.enums.VehicleType;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
@@ -26,7 +27,7 @@ public class Vehicle {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(optional = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "apartment_id", nullable = false)
     private Apartment apartment;
 
@@ -35,6 +36,7 @@ public class Vehicle {
     private String licensePlate;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "vehicle_type", nullable = false, length = 20)
     private VehicleType vehicleType;
 
@@ -52,10 +54,5 @@ public class Vehicle {
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
-    }
-
-    /** Phí gửi xe mỗi tháng (trả kèm trong JSON cho Frontend). */
-    public BigDecimal getMonthlyFee() {
-        return vehicleType == null ? BigDecimal.ZERO : vehicleType.getMonthlyFee();
     }
 }

@@ -1,11 +1,14 @@
 package com.bluemoon.backend.validation;
 
-import com.bluemoon.backend.dto.RegisterRequest;
-import com.bluemoon.backend.dto.VehicleRequest;
-import com.bluemoon.backend.entity.Apartment;
+import com.bluemoon.backend.dto.auth.RegisterRequest;
+import com.bluemoon.backend.dto.apartment.ApartmentUpdateRequest;
+import com.bluemoon.backend.dto.vehicle.VehicleCreateRequest;
 import com.bluemoon.backend.enums.VehicleType;
 import com.bluemoon.backend.repository.ApartmentRepository;
+import com.bluemoon.backend.repository.UserRepository;
+import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
+import jakarta.validation.ConstraintValidatorFactory;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -30,7 +33,22 @@ class CustomValidatorsTest {
 
     @BeforeAll
     static void setUp() {
-        factory = Validation.buildDefaultValidatorFactory();
+        // @UniqueEmail cần Repository: giả lập Database chỉ có email taken@gmail.com
+        UserRepository userRepository = mock(UserRepository.class);
+        when(userRepository.existsByEmail("taken@gmail.com")).thenReturn(true);
+        ConstraintValidatorFactory defaults = Validation.byDefaultProvider().configure().getDefaultConstraintValidatorFactory();
+        factory = Validation.byDefaultProvider().configure().constraintValidatorFactory(new ConstraintValidatorFactory() {
+            @Override
+            public <T extends ConstraintValidator<?, ?>> T getInstance(Class<T> type) {
+                return type == UniqueEmailValidator.class
+                        ? type.cast(new UniqueEmailValidator(userRepository)) : defaults.getInstance(type);
+            }
+
+            @Override
+            public void releaseInstance(ConstraintValidator<?, ?> instance) {
+                defaults.releaseInstance(instance);
+            }
+        }).buildValidatorFactory();
         validator = factory.getValidator();
     }
 
@@ -79,6 +97,7 @@ class CustomValidatorsTest {
     void strongPassword() {
         StrongPasswordValidator v = new StrongPasswordValidator();
         assertTrue(v.isValid("bluemoon2026", null));
+        assertFalse(v.isValid("a1".repeat(37), null)); // quá 72 byte của BCrypt
         assertFalse(v.isValid("short1", null));
         assertFalse(v.isValid("onlyletters", null));
         assertFalse(v.isValid("12345678", null));
@@ -106,23 +125,21 @@ class CustomValidatorsTest {
         RegisterRequest ok = new RegisterRequest("cudan.a0101", "bluemoon2026", "Nguyễn Văn A",
                 "a@gmail.com", "123456", "A0101");
         assertTrue(invalidFields(ok).isEmpty());
+
+        assertEquals(Set.of("email"), invalidFields(new RegisterRequest("cudan.a0101", "bluemoon2026", "Nguyễn Văn A",
+                "Taken@gmail.com", "123456", "A0101")));
     }
 
     @Test
     void vehicleRequest_validatesPlateAndRequiredFields() {
         assertEquals(Set.of("apartmentId", "licensePlate", "vehicleType"),
-                invalidFields(new VehicleRequest(null, "XX", null, null, true)));
-        assertTrue(invalidFields(new VehicleRequest(1L, "29A-123.45", VehicleType.CAR, "Toyota", true)).isEmpty());
+                invalidFields(new VehicleCreateRequest(null, "XX", null, null, true)));
+        assertTrue(invalidFields(new VehicleCreateRequest(1L, "29A-123.45", VehicleType.CAR, "Toyota", true)).isEmpty());
     }
 
     @Test
-    void apartment_defaultGroupSkipsUniqueCheck() {
-        Apartment apt = new Apartment();
-        apt.setApartmentCode("A0101");
-        apt.setFloor(0);
-        apt.setArea(BigDecimal.ZERO);
-        apt.setPhoneNumber("abc");
-        // Nhóm Default: không gọi UniqueApartmentCode (cần Database), chỉ báo các lỗi định dạng
-        assertEquals(Set.of("floor", "area", "phoneNumber"), invalidFields(apt));
+    void apartmentUpdateRequest_validatesFormat() {
+        assertEquals(Set.of("floor", "area", "phoneNumber"),
+                invalidFields(new ApartmentUpdateRequest("A0101", 0, BigDecimal.ZERO, "abc")));
     }
 }

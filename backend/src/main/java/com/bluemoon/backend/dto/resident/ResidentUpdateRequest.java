@@ -1,0 +1,27 @@
+package com.bluemoon.backend.dto.resident;
+
+import com.bluemoon.backend.enums.ResidentStatus;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Past;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import java.time.LocalDate;
+
+/** Sửa nhân khẩu. */
+public record ResidentUpdateRequest(
+        @NotBlank(message = "Họ tên không được để trống")
+        @Size(max = 100, message = "Họ tên tối đa 100 ký tự")
+        String fullName,
+
+        @Past(message = "Ngày sinh phải trước ngày hôm nay")
+        LocalDate dob,
+
+        @Pattern(regexp = "^([0-9]{9}|[0-9]{12})?$", message = "Số CCCD/CMND gồm 9 hoặc 12 chữ số")
+        String idCard,
+
+        @NotBlank(message = "Quan hệ với chủ hộ không được để trống")
+        @Size(max = 30, message = "Quan hệ với chủ hộ tối đa 30 ký tự")
+        String relation,
+
+        ResidentStatus status
+) {}

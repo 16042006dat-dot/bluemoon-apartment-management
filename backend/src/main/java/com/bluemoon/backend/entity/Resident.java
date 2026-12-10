@@ -2,6 +2,8 @@ package com.bluemoon.backend.entity;
 
 import com.bluemoon.backend.enums.ResidentStatus;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -32,7 +34,7 @@ public class Resident {
     private Long id;
 
     /** Xóa căn hộ thì xóa luôn nhân khẩu (ON DELETE CASCADE). */
-    @ManyToOne(optional = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "apartment_id", nullable = false)
     @OnDelete(action = OnDeleteAction.CASCADE)
     private Apartment apartment;
@@ -54,6 +56,7 @@ public class Resident {
 
     /** RESIDENT (Thường trú) / TEMP_AWAY (Tạm vắng) / TEMP_RESIDENT (Tạm trú). */
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 20)
     private ResidentStatus status = ResidentStatus.RESIDENT;
 
