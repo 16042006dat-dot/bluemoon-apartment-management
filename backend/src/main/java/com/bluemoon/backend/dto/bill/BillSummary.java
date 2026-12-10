@@ -17,5 +17,6 @@ public record BillSummary(
         BigDecimal amountDue,
         BigDecimal amountPaid,
         BigDecimal remaining,
-        BillStatus status
+        BillStatus status,
+        String note
 ) {}

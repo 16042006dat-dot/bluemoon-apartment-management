@@ -22,6 +22,10 @@ public interface BillRepository extends JpaRepository<Bill, Long> {
     @Query("SELECT b FROM Bill b WHERE b.id = :id")
     Optional<Bill> findForUpdate(@Param("id") Long id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM Bill b WHERE b.feePeriod.id = :periodId AND b.apartment.id = :apartmentId")
+    Optional<Bill> findForUpdate(@Param("periodId") Long periodId, @Param("apartmentId") Long apartmentId);
+
     @Query("SELECT b FROM Bill b JOIN FETCH b.apartment a JOIN FETCH b.feePeriod p JOIN FETCH p.feeType t "
             + "WHERE (:periodId IS NULL OR p.id = :periodId) AND (:apartmentId IS NULL OR a.id = :apartmentId) "
             + "AND (:status IS NULL OR b.status = :status) ORDER BY p.startDate DESC, p.id DESC, a.apartmentCode")

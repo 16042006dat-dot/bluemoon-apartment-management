@@ -35,11 +35,6 @@ public class User {
     @Column(nullable = false, length = 100)
     private String password;
 
-    /** Mật khẩu mã hóa AES để Admin xem lại (chỉ role USER, xem PasswordVault). Không bao giờ trả ra JSON. */
-    @JsonIgnore
-    @Column(name = "password_encrypted", length = 500)
-    private String passwordEncrypted;
-
     @Column(name = "full_name", length = 100)
     private String fullName;
 

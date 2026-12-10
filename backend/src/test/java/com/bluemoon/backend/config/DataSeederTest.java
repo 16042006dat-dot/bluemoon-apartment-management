@@ -7,13 +7,15 @@ import com.bluemoon.backend.enums.ApartmentStatus;
 import com.bluemoon.backend.repository.ApartmentRepository;
 import com.bluemoon.backend.repository.ResidentRepository;
 import com.bluemoon.backend.repository.UserRepository;
-import com.bluemoon.backend.service.PasswordService;
-import com.bluemoon.backend.service.PasswordVault;
 import com.bluemoon.backend.validation.PhoneNumberValidator;
 import com.bluemoon.backend.validation.StrongPasswordValidator;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -29,7 +31,7 @@ class DataSeederTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void seeds50ApartmentsOn10FloorsWithHouseholds() {
+    void seeds50ApartmentsOn10FloorsWithHouseholds(@TempDir Path dir) throws Exception {
         ApartmentRepository apartmentRepo = mock(ApartmentRepository.class);
         ResidentRepository residentRepo = mock(ResidentRepository.class);
         UserRepository userRepo = mock(UserRepository.class);
@@ -49,19 +51,24 @@ class DataSeederTest {
         });
 
         List<User> accounts = new ArrayList<>();
-        when(userRepo.save(any(User.class))).thenAnswer(inv -> {
-            accounts.add(inv.getArgument(0));
-            return inv.getArgument(0);
+        when(userRepo.saveAll(anyIterable())).thenAnswer(inv -> {
+            ((Iterable<User>) inv.getArgument(0)).forEach(accounts::add);
+            return accounts;
         });
         BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4);
-        PasswordVault vault = new PasswordVault("k".repeat(32));
-        new DataSeeder(apartmentRepo, residentRepo, userRepo, new PasswordService(encoder, vault), vault).run();
+        DataSeeder seeder = new DataSeeder(apartmentRepo, residentRepo, userRepo, encoder);
+        Path file = dir.resolve("tai-khoan-mau.csv");
+        ReflectionTestUtils.setField(seeder, "accountsFile", file.toString());
+        seeder.run();
+        // Căn hộ,Chủ hộ,Tên đăng nhập,Mật khẩu ban đầu,Email
+        Map<String, String> passwords = Files.readAllLines(file).stream().skip(1).map(l -> l.split(","))
+                .collect(Collectors.toMap(c -> c[2], c -> c[3]));
 
-        // mỗi căn có chủ hộ có đúng 1 tài khoản, đăng nhập được bằng mật khẩu Admin xem lại
+        // mỗi căn có chủ hộ có đúng 1 tài khoản, đăng nhập được bằng mật khẩu ghi trong file
         assertEquals(42, accounts.size());
         assertEquals(42, accounts.stream().map(User::getApartment).distinct().count());
         for (User user : accounts) {
-            String password = vault.decrypt(user.getPasswordEncrypted());
+            String password = passwords.get(user.getUsername());
             assertTrue(new StrongPasswordValidator().isValid(password, null));
             assertTrue(encoder.matches(password, user.getPassword()));
             assertTrue(user.getUsername().matches("[a-z]+[0-9]{4}"), user.getUsername());

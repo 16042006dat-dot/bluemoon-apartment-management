@@ -48,6 +48,14 @@ public class Vehicle {
     @Column(nullable = false)
     private Boolean active = true;
 
+    /**
+     * Xe đổi loại sau khi đợt thu đã nộp tiền thì vẫn tính trên hóa đơn này đến hết đợt (xem VehicleBillingService).
+     * null = tính trên hóa đơn của đúng loại xe như bình thường.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "covering_bill_id")
+    private Bill coveringBill;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

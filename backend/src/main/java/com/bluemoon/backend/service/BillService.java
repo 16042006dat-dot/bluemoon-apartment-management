@@ -67,7 +67,7 @@ public class BillService {
         FeeType feeType = period.getFeeType();
         Set<Long> billed = billRepository.findApartmentIdsByPeriod(period.getId());
         Map<Long, Long> vehicleCounts = feeType.getVehicleType() == null ? Map.of()
-                : vehicleRepository.countActiveByApartment(feeType.getVehicleType()).stream()
+                : vehicleRepository.countBillableByApartment(feeType.getVehicleType(), period.getStartDate(), period.getEndDate()).stream()
                 .collect(Collectors.toMap(c -> c.getApartmentId(), c -> c.getTotal()));
 
         List<Bill> bills = new ArrayList<>();

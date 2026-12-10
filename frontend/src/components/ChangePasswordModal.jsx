@@ -1,13 +1,11 @@
 import { useState } from 'react';
-import { Alert, App, Form, Input, Modal } from 'antd';
+import { App, Form, Input, Modal } from 'antd';
 import axiosClient from '../api/axiosClient';
-import { useAuth } from '../context/AuthContext';
 import { PASSWORD_RULES, confirmPasswordRules } from '../utils/constants';
 
 /** Tự đổi mật khẩu của tài khoản đang đăng nhập. */
 function ChangePasswordModal({ open, onClose }) {
   const { message, modal } = App.useApp();
-  const { user } = useAuth();
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
 
@@ -49,14 +47,6 @@ function ChangePasswordModal({ open, onClose }) {
       cancelText="Hủy"
       forceRender
     >
-      {user?.role === 'USER' && (
-        <Alert
-          type="info"
-          showIcon
-          title="Ban quản lý có thể xem lại mật khẩu của cư dân. Đừng dùng chung mật khẩu với Gmail, ngân hàng..."
-          style={{ marginBottom: 16 }}
-        />
-      )}
       <Form form={form} layout="vertical" requiredMark={false}>
         <Form.Item
           name="currentPassword"

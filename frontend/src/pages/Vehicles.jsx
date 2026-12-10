@@ -130,7 +130,13 @@ function Vehicles() {
       render: (_, record) => (
         <Space>
           <Button size="small" icon={<EditOutlined />} onClick={() => openForm(record)} />
-          <Popconfirm title={`Xóa xe ${record.licensePlate}?`} okText="Xóa" cancelText="Hủy" onConfirm={() => handleDelete(record.id)}>
+          <Popconfirm
+            title={`Xóa xe ${record.licensePlate}?`}
+            description="Tiền gửi xe đã nộp trong đợt này không được hoàn lại."
+            okText="Xóa"
+            cancelText="Hủy"
+            onConfirm={() => handleDelete(record.id)}
+          >
             <Button size="small" danger icon={<DeleteOutlined />} />
           </Popconfirm>
         </Space>
@@ -193,7 +199,7 @@ function Vehicles() {
             name="vehicleType"
             label="Loại xe"
             rules={[{ required: true, message: 'Chọn loại xe' }]}
-            extra="Đơn giá lấy từ trang Loại phí (Phí gửi xe máy, Phí gửi ô tô)"
+            extra="Đổi loại xe sẽ tự cập nhật hóa đơn của đợt thu đang mở: tăng tiền thì truy thu, giảm tiền thì không hoàn"
           >
             <Select options={toOptions(VEHICLE_TYPES)} />
           </Form.Item>

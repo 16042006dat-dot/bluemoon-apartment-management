@@ -2,8 +2,9 @@ package com.bluemoon.backend;
 
 import com.bluemoon.backend.entity.User;
 import com.bluemoon.backend.enums.Role;
+import com.bluemoon.backend.exception.BadRequestException;
 import com.bluemoon.backend.repository.UserRepository;
-import com.bluemoon.backend.service.PasswordService;
+import com.bluemoon.backend.service.OtpService;
 import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,15 +15,22 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 /**
@@ -36,7 +44,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         "spring.jpa.show-sql=false",
         "spring.mail.username=",
         "jwt.secret=only-for-automated-tests-0123456789abcdef",
-        "bluemoon.password-view.key=only-for-automated-tests-fedcba9876543210",
+        "bluemoon.seed.accounts-file=target/tai-khoan-mau-it.csv",
         "bluemoon.admin.username=admin",
         "bluemoon.admin.password=TestAdmin123",
         "bluemoon.admin.email=",
@@ -49,8 +57,9 @@ class BlueMoonIntegrationTest {
 
     @Autowired private MockMvc mvc;
     @Autowired private UserRepository userRepository;
-    @Autowired private PasswordService passwordService;
+    @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private EntityManager entityManager;
+    @MockitoBean private OtpService otpService;
 
     private String admin;
 
@@ -82,7 +91,8 @@ class BlueMoonIntegrationTest {
         assertTrue(email.endsWith("@gmail.com"));
         assertFalse(users.toLowerCase().contains("password"), "danh sách tài khoản không được chứa mật khẩu");
 
-        String password = read(ok("GET", "/api/admin/users/" + id + "/password", null, admin), "$.password");
+        String password = Files.readAllLines(Path.of("target/tai-khoan-mau-it.csv")).stream().map(l -> l.split(","))
+                .filter(c -> c[2].equals(username)).reduce((a, b) -> b).orElseThrow()[3];
         String resident = login(username, password);
 
         String mine = read(ok("GET", "/api/user/my-apartment", null, resident), "$.apartmentCode");
@@ -91,7 +101,7 @@ class BlueMoonIntegrationTest {
         ok("GET", "/api/user/my-vehicles", null, resident);
         call(403, "GET", "/api/admin/apartments", null, resident);
         call(403, "GET", "/api/admin/bills", null, resident);
-        call(403, "GET", "/api/admin/users/" + id + "/password", null, resident);
+        call(403, "PUT", "/api/admin/users/" + id + "/password", "{\"newPassword\":\"NewPass123\"}", resident);
     }
 
     // ------------------------------ Thu phí ------------------------------
@@ -153,11 +163,129 @@ class BlueMoonIntegrationTest {
         int carPeriod = createPeriod((int) number(fees, "$[?(@.vehicleType=='CAR')].id"), "Tháng 12/2026");
         assertEquals(1200000, number(ok("GET", "/api/admin/bills?feePeriodId=" + carPeriod, null, admin), "$[0].amountDue"));
 
-        // Xe mới gửi sau khi tạo đợt -> tạo thêm hóa đơn, không đụng hóa đơn cũ
+        // Xe mới gửi sau khi tạo đợt -> tự có hóa đơn, tạo hóa đơn còn thiếu không bị trùng
         addVehicle(third, "29B1-666.66", "MOTORBIKE", true);
-        String generate = "/api/admin/fee-periods/" + period + "/bills";
-        assertEquals(3, number(ok("POST", generate, null, admin), "$.billCount"));
-        assertEquals(3, number(ok("POST", generate, null, admin), "$.billCount"));
+        assertEquals(3, number(ok("POST", "/api/admin/fee-periods/" + period + "/bills", null, admin), "$.billCount"));
+    }
+
+    /** Căn hộ có 1 xe máy, đợt thu xe máy (và ô tô nếu withCar) của tháng này. Trả về {apartment, vehicle, motoPeriod, carPeriod}. */
+    private int[] parkingSetup(String type, boolean withCar) throws Exception {
+        String apartments = ok("GET", "/api/admin/apartments", null, admin);
+        int apartment = read(apartments, "$[0].id");
+        int vehicle = addVehicle(apartment, "29B1-111.11", type, true);
+        addVehicle(read(apartments, "$[1].id"), "29B1-222.22", "MOTORBIKE", true);
+        addVehicle(read(apartments, "$[1].id"), "30A-333.33", "CAR", true);
+        return new int[]{apartment, vehicle, createPeriod(parkingFee("MOTORBIKE"), "Tháng này"),
+                withCar ? createPeriod(parkingFee("CAR"), "Tháng này") : 0};
+    }
+
+    private int parkingFee(String type) throws Exception {
+        return (int) number(ok("GET", "/api/admin/fee-types", null, admin), "$[?(@.vehicleType=='" + type + "')].id");
+    }
+
+    private String billsOf(int period, int apartment) throws Exception {
+        return ok("GET", "/api/admin/bills?feePeriodId=" + period + "&apartmentId=" + apartment, null, admin);
+    }
+
+    private void saveVehicle(int[] s, String type, boolean active) throws Exception {
+        ok("PUT", "/api/admin/vehicles/" + s[1], "{\"apartmentId\":%d,\"licensePlate\":\"29B1-111.11\",\"vehicleType\":\"%s\",\"active\":%b}"
+                .formatted(s[0], type, active), admin);
+    }
+
+    private void assertBill(String bills, double due, double paid, String status, String note) {
+        assertEquals(1, size(bills));
+        assertEquals(due, number(bills, "$[0].amountDue"));
+        assertEquals(paid, number(bills, "$[0].amountPaid"));
+        assertEquals(due - paid, number(bills, "$[0].remaining"));
+        assertEquals(status, text(bills, "$[0].status"));
+        assertTrue(String.valueOf(text(bills, "$[0].note")).contains(note), text(bills, "$[0].note"));
+    }
+
+    @Test
+    void unpaidParkingBillFollowsVehicleChanges() throws Exception {
+        int[] s = parkingSetup("MOTORBIKE", true);
+        int second = addVehicle(s[0], "29B1-444.44", "MOTORBIKE", true);
+        assertBill(billsOf(s[2], s[0]), 140000, 0, "UNPAID", "Thêm xe 29B1-444.44");
+        call(204, "DELETE", "/api/admin/vehicles/" + second, null, admin);
+        assertBill(billsOf(s[2], s[0]), 70000, 0, "UNPAID", "Xóa xe 29B1-444.44");
+
+        saveVehicle(s, "CAR", true); // chưa nộp tiền: chuyển hẳn sang hóa đơn ô tô
+        assertEquals(0, size(billsOf(s[2], s[0])));
+        assertBill(billsOf(s[3], s[0]), 1200000, 0, "UNPAID", "từ xe máy sang ô tô");
+        saveVehicle(s, "CAR", false);
+        assertEquals(0, size(billsOf(s[3], s[0])));
+    }
+
+    @Test
+    void paidMotorbikeUpgradedToCarOnlyOwesDifference() throws Exception {
+        int[] s = parkingSetup("MOTORBIKE", true);
+        call(201, "POST", payUrl(billsOf(s[2], s[0])), "{\"amountPaid\":70000}", admin);
+
+        saveVehicle(s, "CAR", true);
+        assertBill(billsOf(s[2], s[0]), 1200000, 70000, "PARTIAL", "truy thu 1.130.000đ");
+        assertEquals(0, size(billsOf(s[3], s[0])), "không bị tính thêm ở hóa đơn ô tô");
+        ok("POST", "/api/admin/fee-periods/" + s[3] + "/bills", null, admin);
+        assertEquals(0, size(billsOf(s[3], s[0])), "tạo hóa đơn còn thiếu cũng không tính trùng");
+
+        // Nộp phần truy thu rồi đổi ngược lại: không hoàn tiền, đổi lên lại cũng không thu thêm
+        call(201, "POST", payUrl(billsOf(s[2], s[0])), "{\"amountPaid\":1130000}", admin);
+        saveVehicle(s, "MOTORBIKE", true);
+        assertBill(billsOf(s[2], s[0]), 1200000, 1200000, "PAID", "không hoàn tiền");
+        saveVehicle(s, "CAR", true);
+        assertBill(billsOf(s[2], s[0]), 1200000, 1200000, "PAID", "");
+    }
+
+    @Test
+    void upgradeIsNotChargedTwiceWhenCarPeriodIsCreatedLater() throws Exception {
+        int[] s = parkingSetup("MOTORBIKE", false);
+        call(201, "POST", payUrl(billsOf(s[2], s[0])), "{\"amountPaid\":70000}", admin);
+        saveVehicle(s, "CAR", true);
+        assertBill(billsOf(s[2], s[0]), 1200000, 70000, "PARTIAL", "truy thu");
+        int carPeriod = createPeriod(parkingFee("CAR"), "Tháng này");
+        assertEquals(0, size(billsOf(carPeriod, s[0])));
+        // Xóa xe khi chưa nộp phần truy thu: bỏ truy thu, không hoàn 70.000đ đã nộp
+        call(204, "DELETE", "/api/admin/vehicles/" + s[1], null, admin);
+        assertBill(billsOf(s[2], s[0]), 70000, 70000, "PAID", "không hoàn tiền");
+    }
+
+    @Test
+    void paidCarDowngradedOrDeletedIsNotRefunded() throws Exception {
+        int[] s = parkingSetup("CAR", true);
+        call(201, "POST", payUrl(billsOf(s[3], s[0])), "{\"amountPaid\":1200000}", admin);
+
+        saveVehicle(s, "MOTORBIKE", true);
+        assertBill(billsOf(s[3], s[0]), 1200000, 1200000, "PAID", "từ ô tô sang xe máy, không hoàn tiền");
+        assertEquals(0, size(billsOf(s[2], s[0])), "đã nộp tiền ô tô thì không thu thêm tiền xe máy");
+
+        call(204, "DELETE", "/api/admin/vehicles/" + s[1], null, admin);
+        assertBill(billsOf(s[3], s[0]), 1200000, 1200000, "PAID", "Xóa xe 29B1-111.11, không hoàn tiền");
+    }
+
+    @Test
+    void endedPeriodsAreNotTouchedByVehicleChanges() throws Exception {
+        int[] s = parkingSetup("MOTORBIKE", false);
+        int old = read(call(201, "POST", "/api/admin/fee-periods",
+                "{\"feeTypeId\":%d,\"name\":\"Kỳ cũ\",\"startDate\":\"2020-01-01\",\"endDate\":\"2020-01-31\"}"
+                        .formatted(parkingFee("MOTORBIKE")), admin), "$.id");
+        call(204, "DELETE", "/api/admin/vehicles/" + s[1], null, admin);
+        assertEquals(0, size(billsOf(s[2], s[0])));
+        assertEquals(70000, number(billsOf(old, s[0]), "$[0].amountDue"));
+    }
+
+    @Test
+    void voluntaryFeeOnlyCountsInTotalCollected() throws Exception {
+        int fund = createPeriod(createFeeType("Quỹ", "VOLUNTARY", 0), "Đợt 1");
+        call(201, "POST", payUrl(ok("GET", "/api/admin/bills?feePeriodId=" + fund, null, admin)), "{\"amountPaid\":50000}", admin);
+        int fixed = createPeriod(createFeeType("Phí quản lý", "FIXED", 1000), "Đợt 1");
+        call(201, "POST", payUrl(ok("GET", "/api/admin/bills?feePeriodId=" + fixed, null, admin)), "{\"amountPaid\":1000}", admin);
+
+        String stats = ok("GET", "/api/admin/statistics/contributions", null, admin);
+        assertEquals(50, number(stats, "$.totalBills"));
+        assertEquals(2.0, number(stats, "$.completionRate"), 0.001);
+        assertEquals(51000, number(stats, "$.totalCollected"));
+        assertEquals(49000, number(stats, "$.totalOutstanding"));
+        String rate = "$.periods[?(@.feePeriodId==" + fund + ")].completionRate";
+        assertNull(((List<?>) read(stats, rate)).getFirst());
     }
 
     @Test
@@ -209,7 +337,7 @@ class BlueMoonIntegrationTest {
     // ------------------------------ Mật khẩu và phân quyền ------------------------------
 
     @Test
-    void passwordChangeByUserAndByAdmin() throws Exception {
+    void onlyOwnerCanChangeResidentPassword() throws Exception {
         User user = newUser(Role.USER);
         String url = "/api/admin/users/" + user.getId() + "/password";
         String own = "/api/auth/password";
@@ -220,12 +348,34 @@ class BlueMoonIntegrationTest {
         call(400, "PUT", own, "{\"currentPassword\":\"OldPass123\",\"newPassword\":\"OldPass123\"}", token);
         call(204, "PUT", own, "{\"currentPassword\":\"OldPass123\",\"newPassword\":\"NewPass123\"}", token);
         login(user.getUsername(), "NewPass123");
-        assertEquals("NewPass123", text(ok("GET", url, null, admin), "$.password"));
 
-        call(204, "PUT", url, "{\"newPassword\":\"Reset12345\"}", admin);
-        login(user.getUsername(), "Reset12345");
-        assertEquals("Reset12345", text(ok("GET", url, null, admin), "$.password"));
+        // Admin không xem, không đổi được mật khẩu cư dân, chỉ khóa / mở khóa
+        call(405, "GET", url, null, admin);
+        call(400, "PUT", url, "{\"newPassword\":\"Reset12345\"}", admin);
+        ok("PUT", "/api/admin/users/" + user.getId() + "/enabled", "{\"enabled\":false}", admin);
+        call(401, "POST", "/api/auth/login", "{\"username\":\"%s\",\"password\":\"NewPass123\"}".formatted(user.getUsername()), null);
+        ok("PUT", "/api/admin/users/" + user.getId() + "/enabled", "{\"enabled\":true}", admin);
+        login(user.getUsername(), "NewPass123");
         call(401, "PUT", own, "{\"currentPassword\":\"a\",\"newPassword\":\"NewPass123\"}", null);
+    }
+
+    @Test
+    void forgotPasswordResetsByOtp() throws Exception {
+        User user = newUser(Role.USER);
+        user.setEmail(user.getUsername() + "@example.com");
+        userRepository.saveAndFlush(user);
+        String reset = "/api/auth/forgot-password/reset";
+        String body = "{\"email\":\" %s \",\"otp\":\"%s\",\"newPassword\":\"%s\"}";
+
+        call(404, "POST", "/api/auth/forgot-password/send-otp", "{\"email\":\"khongco@example.com\"}", null);
+        ok("POST", "/api/auth/forgot-password/send-otp", "{\"email\":\"" + user.getEmail().toUpperCase() + "\"}", null);
+        verify(otpService).sendOtp(user.getEmail());
+
+        doThrow(new BadRequestException("Mã OTP không đúng")).when(otpService).verifyOtp(user.getEmail(), "000000");
+        call(400, "POST", reset, body.formatted(user.getEmail(), "000000", "NewPass123").replace(" ", ""), null);
+        login(user.getUsername(), "OldPass123");
+        ok("POST", reset, body.formatted(user.getEmail(), "123456", "NewPass123").replace(" ", ""), null);
+        login(user.getUsername(), "NewPass123");
     }
 
     @Test
@@ -239,9 +389,9 @@ class BlueMoonIntegrationTest {
             call(403, "GET", "/api/admin/" + path, null, token);
         }
 
-        // Không xem được mật khẩu kế toán, không đổi được mật khẩu admin khác
-        assertNull(accountant.getPasswordEncrypted());
-        call(400, "GET", "/api/admin/users/" + accountant.getId() + "/password", null, admin);
+        // Admin đặt lại được mật khẩu kế toán nhưng không đổi được của admin khác
+        call(204, "PUT", "/api/admin/users/" + accountant.getId() + "/password", "{\"newPassword\":\"Reset12345\"}", admin);
+        login(accountant.getUsername(), "Reset12345");
         Long adminId = userRepository.findByUsername("admin").orElseThrow().getId();
         call(400, "PUT", "/api/admin/users/" + adminId + "/password", "{\"newPassword\":\"NewPass123\"}", admin);
     }
@@ -262,7 +412,7 @@ class BlueMoonIntegrationTest {
         user.setUsername("test" + UUID.randomUUID().toString().substring(0, 8));
         user.setRole(role);
         user.setEnabled(true);
-        passwordService.setPassword(user, "OldPass123");
+        user.setPassword(passwordEncoder.encode("OldPass123"));
         return userRepository.saveAndFlush(user);
     }
 
@@ -273,18 +423,18 @@ class BlueMoonIntegrationTest {
 
     private int createPeriod(int feeTypeId, String name) throws Exception {
         return read(call(201, "POST", "/api/admin/fee-periods",
-                "{\"feeTypeId\":%d,\"name\":\"%s\",\"startDate\":\"2026-12-01\",\"endDate\":\"2026-12-31\"}"
-                        .formatted(feeTypeId, name), admin), "$.id");
+                "{\"feeTypeId\":%d,\"name\":\"%s\",\"startDate\":\"%s\",\"endDate\":\"%s\"}"
+                        .formatted(feeTypeId, name, LocalDate.now().withDayOfMonth(1), LocalDate.now().plusMonths(1)), admin), "$.id");
     }
 
     private static String payUrl(String bills) {
         return "/api/admin/bills/" + (int) number(bills, "$[0].id") + "/payments";
     }
 
-    private void addVehicle(int apartmentId, String plate, String type, boolean active) throws Exception {
-        call(201, "POST", "/api/admin/vehicles",
+    private int addVehicle(int apartmentId, String plate, String type, boolean active) throws Exception {
+        return read(call(201, "POST", "/api/admin/vehicles",
                 "{\"apartmentId\":%d,\"licensePlate\":\"%s\",\"vehicleType\":\"%s\",\"active\":%b}"
-                        .formatted(apartmentId, plate, type, active), admin);
+                        .formatted(apartmentId, plate, type, active), admin), "$.id");
     }
 
     private int addResident(int status, int apartmentId, String name, String relation) throws Exception {

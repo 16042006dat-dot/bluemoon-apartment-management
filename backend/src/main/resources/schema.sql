@@ -39,8 +39,7 @@ CREATE TABLE IF NOT EXISTS residents (
 CREATE TABLE IF NOT EXISTS users (
     id                 BIGINT       NOT NULL AUTO_INCREMENT,
     username           VARCHAR(50)  NOT NULL,
-    password           VARCHAR(100) NOT NULL,                -- BCrypt, dùng để đăng nhập
-    password_encrypted VARCHAR(500) NULL,                    -- Bản mã hóa AES để Admin xem lại (chỉ role USER)
+    password           VARCHAR(100) NOT NULL,                -- BCrypt, không ai xem lại được
     full_name          VARCHAR(100) NULL,
     email              VARCHAR(100) NULL,
     role               VARCHAR(20)  NOT NULL DEFAULT 'USER', -- ADMIN / ACCOUNTANT / USER
@@ -51,20 +50,6 @@ CREATE TABLE IF NOT EXISTS users (
     CONSTRAINT uk_users_username UNIQUE (username),
     CONSTRAINT uk_users_email UNIQUE (email),
     CONSTRAINT fk_users_apartment FOREIGN KEY (apartment_id) REFERENCES apartments (id) ON DELETE SET NULL
-) ENGINE = InnoDB;
-
--- Xe gửi của căn hộ.
-CREATE TABLE IF NOT EXISTS vehicles (
-    id            BIGINT      NOT NULL AUTO_INCREMENT,
-    apartment_id  BIGINT      NOT NULL,
-    license_plate VARCHAR(20) NOT NULL,
-    vehicle_type  VARCHAR(20) NOT NULL,              -- MOTORBIKE / CAR
-    brand         VARCHAR(50) NULL,
-    active        BOOLEAN     NOT NULL DEFAULT TRUE, -- FALSE = đã ngừng gửi, không tính phí
-    created_at    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (id),
-    CONSTRAINT uk_vehicles_license_plate UNIQUE (license_plate),
-    CONSTRAINT fk_vehicles_apartment FOREIGN KEY (apartment_id) REFERENCES apartments (id)
 ) ENGINE = InnoDB;
 
 -- Loại phí (danh mục khoản thu).
@@ -107,11 +92,28 @@ CREATE TABLE IF NOT EXISTS bills (
     amount_due    DECIMAL(15,2) NULL,                     -- NULL = khoản tự nguyện, hộ tự quyết số tiền
     amount_paid   DECIMAL(15,2) NOT NULL DEFAULT 0,       -- Tổng các lần nộp trong bảng payments
     status        VARCHAR(20)   NOT NULL DEFAULT 'UNPAID', -- UNPAID / PARTIAL / PAID
+    note          VARCHAR(500)  NULL,                     -- Lý do hóa đơn thay đổi (đổi xe, truy thu, không hoàn tiền)
     created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     CONSTRAINT uk_bills_apartment_period UNIQUE (apartment_id, fee_period_id),
     CONSTRAINT fk_bills_apartment FOREIGN KEY (apartment_id) REFERENCES apartments (id),
     CONSTRAINT fk_bills_fee_period FOREIGN KEY (fee_period_id) REFERENCES fee_periods (id)
+) ENGINE = InnoDB;
+
+-- Xe gửi của căn hộ. Đứng sau bảng bills vì có khóa ngoại tới bills.
+CREATE TABLE IF NOT EXISTS vehicles (
+    id            BIGINT      NOT NULL AUTO_INCREMENT,
+    apartment_id  BIGINT      NOT NULL,
+    license_plate VARCHAR(20) NOT NULL,
+    vehicle_type  VARCHAR(20) NOT NULL,              -- MOTORBIKE / CAR
+    brand         VARCHAR(50) NULL,
+    active        BOOLEAN     NOT NULL DEFAULT TRUE, -- FALSE = đã ngừng gửi, không tính phí
+    covering_bill_id BIGINT   NULL,                  -- Xe đổi loại sau khi đã nộp tiền: vẫn tính trên hóa đơn này đến hết đợt
+    created_at    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    CONSTRAINT uk_vehicles_license_plate UNIQUE (license_plate),
+    CONSTRAINT fk_vehicles_apartment FOREIGN KEY (apartment_id) REFERENCES apartments (id),
+    CONSTRAINT fk_vehicles_covering_bill FOREIGN KEY (covering_bill_id) REFERENCES bills (id)
 ) ENGINE = InnoDB;
 
 -- Lịch sử thanh toán: 1 hóa đơn có thể nộp nhiều lần.

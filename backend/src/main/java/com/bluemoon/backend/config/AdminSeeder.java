@@ -3,12 +3,12 @@ package com.bluemoon.backend.config;
 import com.bluemoon.backend.entity.User;
 import com.bluemoon.backend.enums.Role;
 import com.bluemoon.backend.repository.UserRepository;
-import com.bluemoon.backend.service.PasswordService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,7 +27,7 @@ public class AdminSeeder implements CommandLineRunner {
     private static final int MIN_PASSWORD_LENGTH = 8;
 
     private final UserRepository userRepository;
-    private final PasswordService passwordService;
+    private final PasswordEncoder passwordEncoder;
 
     @Value("${bluemoon.admin.username}")
     private String username;
@@ -65,7 +65,7 @@ public class AdminSeeder implements CommandLineRunner {
         admin.setFullName(fullName);
         admin.setEmail(email == null || email.isBlank() ? null : email);
         admin.setRole(Role.ADMIN);
-        passwordService.setPassword(admin, password);
+        admin.setPassword(passwordEncoder.encode(password));
         admin.setEnabled(true);
         userRepository.save(admin);
         log.info("AdminSeeder: đã tạo tài khoản ADMIN '{}'", username);

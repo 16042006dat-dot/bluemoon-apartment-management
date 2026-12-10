@@ -22,6 +22,14 @@ import axiosClient from '../api/axiosClient';
 import { formatDate, formatMoney, moneyInputProps } from '../utils/format';
 import { BILL_STATUS, PERIOD_STATUS, renderTag, toOptions } from '../utils/constants';
 
+/** Lý do hóa đơn gửi xe thay đổi: thêm / đổi / xóa xe, truy thu, không hoàn tiền. */
+const NOTE_COLUMN = {
+  title: 'Ghi chú',
+  dataIndex: 'note',
+  width: 260,
+  render: (note) => <div style={{ whiteSpace: 'pre-line' }}>{note}</div>,
+};
+
 /** [ADMIN, KẾ TOÁN] Hóa đơn của 1 đợt thu: xác nhận thu tiền, xem lịch sử nộp. */
 function FeePeriodDetail() {
   const { id } = useParams();
@@ -122,6 +130,7 @@ function FeePeriodDetail() {
     { title: 'Đã nộp', dataIndex: 'amountPaid', align: 'right', render: formatMoney },
     ...(voluntary ? [] : [{ title: 'Còn thiếu', dataIndex: 'remaining', align: 'right', render: formatMoney }]),
     { title: 'Trạng thái', dataIndex: 'status', render: renderTag(BILL_STATUS) },
+    ...(period?.vehicleType ? [NOTE_COLUMN] : []),
     {
       title: 'Thao tác',
       key: 'actions',

@@ -55,32 +55,33 @@ public class StatisticsService {
     }
 
     /**
-     * Khoản tự nguyện vẫn tính vào số hóa đơn và tổng thu,
-     * nhưng không nằm trong danh sách / số hộ chưa nộp vì hộ dân không bắt buộc phải nộp.
+     * Khoản tự nguyện chỉ tính vào tổng đã thu. Số hóa đơn, tỷ lệ hoàn thành và tổng nợ
+     * chỉ tính trên hóa đơn bắt buộc và gửi xe.
      */
     static ContributionStatistics summarize(List<Bill> bills, long totalApartments) {
+        List<Bill> required = bills.stream().filter(b -> b.getAmountDue() != null).toList();
         Map<Long, List<Bill>> byPeriod = new LinkedHashMap<>();
         bills.forEach(b -> byPeriod.computeIfAbsent(b.getFeePeriod().getId(), k -> new ArrayList<>()).add(b));
 
         List<ContributionStatistics.PeriodStat> periods = byPeriod.values().stream().map(list -> {
             FeePeriod period = list.getFirst().getFeePeriod();
             return new ContributionStatistics.PeriodStat(period.getId(), period.getName(), period.getFeeType().getName(),
-                    list.size(), countPaid(list), sumDue(list), sumPaid(list), rate(list));
+                    list.size(), countPaid(list), sumDue(list), sumPaid(list),
+                    list.getFirst().getAmountDue() == null ? null : rate(list));
         }).toList();
 
-        List<Bill> unpaid = bills.stream()
-                .filter(b -> b.getAmountDue() != null && b.getStatus() != BillStatus.PAID).toList();
+        List<Bill> unpaid = required.stream().filter(b -> b.getStatus() != BillStatus.PAID).toList();
 
         return new ContributionStatistics(
                 totalApartments,
-                bills.size(),
-                countPaid(bills),
-                bills.size() - countPaid(bills),
+                required.size(),
+                countPaid(required),
+                unpaid.size(),
                 unpaid.stream().map(b -> b.getApartment().getId()).distinct().count(),
                 sumDue(bills),
                 sumPaid(bills),
                 unpaid.stream().map(Bill::getRemaining).reduce(BigDecimal.ZERO, BigDecimal::add),
-                rate(bills),
+                rate(required),
                 periods,
                 unpaid.stream().map(b -> new ContributionStatistics.UnpaidBill(
                         b.getId(), b.getApartment().getApartmentCode(), b.getApartment().getOwnerName(),

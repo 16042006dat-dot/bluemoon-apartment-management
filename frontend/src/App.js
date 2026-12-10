@@ -23,6 +23,7 @@ import Apartments from './pages/Apartments';
 import FeePeriodDetail from './pages/FeePeriodDetail';
 import FeePeriods from './pages/FeePeriods';
 import FeeTypes from './pages/FeeTypes';
+import ForgotPassword from './pages/ForgotPassword';
 import MyPayments from './pages/MyPayments';
 import Register from './pages/Register';
 import Users from './pages/Users';
@@ -144,6 +145,7 @@ function App() {
             <Routes>
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
 
               <Route element={<ProtectedRoute roles={['ADMIN']} />}>
                 <Route element={<MainLayout />}>

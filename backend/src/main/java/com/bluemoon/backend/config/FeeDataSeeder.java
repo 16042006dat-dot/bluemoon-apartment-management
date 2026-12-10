@@ -8,12 +8,12 @@ import com.bluemoon.backend.enums.Role;
 import com.bluemoon.backend.enums.VehicleType;
 import com.bluemoon.backend.repository.*;
 import com.bluemoon.backend.service.BillService;
-import com.bluemoon.backend.service.PasswordService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,7 +56,7 @@ public class FeeDataSeeder implements CommandLineRunner {
     private final BillRepository billRepository;
     private final PaymentRepository paymentRepository;
     private final BillService billService;
-    private final PasswordService passwordService;
+    private final PasswordEncoder passwordEncoder;
 
     @Override
     @Transactional
@@ -114,7 +114,7 @@ public class FeeDataSeeder implements CommandLineRunner {
         user.setFullName("Kế toán BlueMoon");
         user.setRole(Role.ACCOUNTANT);
         user.setEnabled(true);
-        passwordService.setPassword(user, DataSeeder.randomPassword());
+        user.setPassword(passwordEncoder.encode(DataSeeder.randomPassword()));
         return userRepository.save(user);
     }
 

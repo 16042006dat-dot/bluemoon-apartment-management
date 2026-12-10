@@ -54,7 +54,12 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/error").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register", "/api/auth/register/send-otp").permitAll()
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/auth/login",
+                                "/api/auth/register",
+                                "/api/auth/register/send-otp",
+                                "/api/auth/forgot-password/send-otp",
+                                "/api/auth/forgot-password/reset").permitAll()
                         .requestMatchers("/api/admin/fee-types/**", "/api/admin/fee-periods/**",
                                 "/api/admin/bills/**", "/api/admin/statistics/**").hasAnyRole("ADMIN", "ACCOUNTANT")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")

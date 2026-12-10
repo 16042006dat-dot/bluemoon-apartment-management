@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Quản lý xe gửi. Tiền gửi xe được tính khi tạo đợt thu (xem BillService). */
+/** Quản lý xe gửi. Hóa đơn của đợt thu đang mở tự cập nhật theo xe (xem VehicleBillingService). */
 @Service
 @RequiredArgsConstructor
 public class VehicleService {
@@ -31,6 +31,7 @@ public class VehicleService {
     private final VehicleRepository vehicleRepository;
     private final FeeTypeRepository feeTypeRepository;
     private final ApartmentService apartmentService;
+    private final VehicleBillingService vehicleBillingService;
     private final VehicleMapper mapper;
 
     @Transactional(readOnly = true)
@@ -54,20 +55,27 @@ public class VehicleService {
         Vehicle vehicle = new Vehicle();
         apply(vehicle, request.apartmentId(), request.licensePlate(), request.vehicleType(),
                 request.brand(), request.active());
-        return toDetail(vehicleRepository.save(vehicle));
+        vehicleRepository.save(vehicle);
+        vehicleBillingService.onCreated(vehicle);
+        return toDetail(vehicle);
     }
 
     @Transactional
     public VehicleDetail update(Long id, VehicleUpdateRequest request) {
         Vehicle vehicle = findEntity(id);
+        VehicleBillingService.Charge before = VehicleBillingService.Charge.of(vehicle);
         apply(vehicle, request.apartmentId(), request.licensePlate(), request.vehicleType(),
                 request.brand(), request.active());
+        vehicleBillingService.onUpdated(before, vehicle);
         return toDetail(vehicle);
     }
 
     @Transactional
     public void delete(Long id) {
-        vehicleRepository.delete(findEntity(id));
+        Vehicle vehicle = findEntity(id);
+        VehicleBillingService.Charge before = VehicleBillingService.Charge.of(vehicle);
+        vehicleRepository.delete(vehicle);
+        vehicleBillingService.onDeleted(before, vehicle.getLicensePlate());
     }
 
     private void apply(Vehicle vehicle, Long apartmentId, String rawPlate, VehicleType type, String brand, Boolean active) {

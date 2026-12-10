@@ -1,6 +1,7 @@
 package com.bluemoon.backend.service;
 
 import com.bluemoon.backend.config.JwtUtils;
+import com.bluemoon.backend.dto.auth.ForgotPasswordResetRequest;
 import com.bluemoon.backend.dto.auth.LoginRequest;
 import com.bluemoon.backend.dto.auth.LoginResponse;
 import com.bluemoon.backend.dto.auth.RegisterRequest;
@@ -17,6 +18,7 @@ import com.bluemoon.backend.repository.ApartmentRepository;
 import com.bluemoon.backend.repository.UserRepository;
 import com.bluemoon.backend.util.SearchUtil;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.Locale;
@@ -31,7 +33,7 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final ApartmentRepository apartmentRepository;
-    private final PasswordService passwordService;
+    private final PasswordEncoder passwordEncoder;
     private final OtpService otpService;
     private final JwtUtils jwtUtils;
     private final UserMapper mapper;
@@ -44,7 +46,7 @@ public class AuthService {
         }
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new UnauthorizedException(INVALID_CREDENTIALS));
-        if (!passwordService.matches(user, request.password())) {
+        if (!passwordEncoder.matches(request.password(), user.getPassword())) {
             throw new UnauthorizedException(INVALID_CREDENTIALS);
         }
         if (!Boolean.TRUE.equals(user.getEnabled())) {
@@ -85,7 +87,7 @@ public class AuthService {
         user.setRole(Role.USER);
         user.setApartment(apartment);
         user.setEnabled(false);
-        passwordService.setPassword(user, request.password());
+        user.setPassword(passwordEncoder.encode(request.password()));
         return mapper.toSummary(userRepository.save(user));
     }
 
@@ -95,5 +97,25 @@ public class AuthService {
         return userRepository.findByUsername(username)
                 .map(mapper::toSummary)
                 .orElseThrow(() -> new UnauthorizedException("Tài khoản không tồn tại"));
+    }
+
+    /** Quên mật khẩu bước 1: gửi mã OTP tới email đã đăng ký. */
+    @Transactional(readOnly = true)
+    public void sendForgotPasswordOtp(String email) {
+        otpService.sendOtp(findByEmail(email).getEmail());
+    }
+
+    /** Quên mật khẩu bước 2: xác thực OTP và đặt lại mật khẩu mới. Tài khoản đang bị khóa vẫn bị khóa. */
+    @Transactional
+    public void resetPassword(ForgotPasswordResetRequest request) {
+        User user = findByEmail(request.email());
+        otpService.verifyOtp(user.getEmail(), request.otp());
+        user.setPassword(passwordEncoder.encode(request.newPassword()));
+    }
+
+    private User findByEmail(String rawEmail) {
+        String email = rawEmail.trim().toLowerCase(Locale.ROOT);
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy tài khoản nào gắn với email " + email));
     }
 }

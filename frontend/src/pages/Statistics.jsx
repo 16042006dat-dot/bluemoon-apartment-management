@@ -160,9 +160,9 @@ function Statistics() {
 
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={9}>
-          <Card title="Hóa đơn đã đóng" style={{ height: '100%' }}>
+          <Card title="Hóa đơn bắt buộc và gửi xe" style={{ height: '100%' }}>
             {empty ? (
-              <Empty description="Chưa có hóa đơn" />
+              <Empty description="Không có hóa đơn bắt buộc" />
             ) : (
               <Chart type="donut" height={320} options={donutOptions} series={[stats.paidBills, stats.unpaidBills]} />
             )}
@@ -173,7 +173,7 @@ function Statistics() {
             title={stats?.periods.length > MAX_PERIODS ? `Số tiền theo đợt thu (${MAX_PERIODS} đợt gần nhất)` : 'Số tiền theo đợt thu'}
             style={{ height: '100%' }}
           >
-            {empty ? (
+            {chartPeriods.length === 0 ? (
               <Empty description="Chưa có hóa đơn" />
             ) : (
               <Chart type="bar" height={320} options={columnOptions} series={columnSeries} />
@@ -193,7 +193,7 @@ function Statistics() {
             { title: 'Loại phí', dataIndex: 'feeTypeName' },
             { title: 'Đợt thu', dataIndex: 'name' },
             { title: 'Đã đóng', key: 'paid', align: 'right', render: (_, p) => `${p.paidCount}/${p.billCount}` },
-            { title: 'Tỷ lệ', dataIndex: 'completionRate', align: 'right', render: (value) => `${value}%` },
+            { title: 'Tỷ lệ', dataIndex: 'completionRate', align: 'right', render: (value) => (value === null ? 'Tự nguyện' : `${value}%`) },
             { title: 'Phải thu', dataIndex: 'totalDue', align: 'right', render: formatMoney },
             { title: 'Đã thu', dataIndex: 'totalCollected', align: 'right', render: formatMoney },
           ]}

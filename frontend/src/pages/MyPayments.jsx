@@ -41,6 +41,12 @@ function MyPayments() {
     { title: 'Đã nộp', dataIndex: 'amountPaid', align: 'right', render: formatMoney },
     { title: 'Còn thiếu', dataIndex: 'remaining', align: 'right', render: formatMoney },
     { title: 'Trạng thái', dataIndex: 'status', render: renderTag(BILL_STATUS) },
+    {
+      title: 'Ghi chú',
+      dataIndex: 'note',
+      width: 260,
+      render: (note) => <div style={{ whiteSpace: 'pre-line' }}>{note}</div>,
+    },
   ];
 
   if (error) {
@@ -107,7 +113,7 @@ function MyPayments() {
         />
       </Card>
       <Card title="Hóa đơn">
-        <Table rowKey="id" columns={columns} dataSource={bills} loading={loading} pagination={{ pageSize: 10 }} />
+        <Table rowKey="id" columns={columns} dataSource={bills} loading={loading} pagination={{ pageSize: 10 }} scroll={{ x: 900 }} />
       </Card>
     </Flex>
   );

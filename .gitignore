@@ -7,6 +7,8 @@
 # Nhưng vẫn giữ file mẫu để người khác biết cần điền gì
 !.env.example
 !**/.env.example
+# Mật khẩu ban đầu của tài khoản mẫu
+tai-khoan-mau*.csv
 
 # ======================= Backend (Spring Boot / Maven) =======================
 backend/target/
