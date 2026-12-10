@@ -23,14 +23,18 @@ CREATE TABLE IF NOT EXISTS apartments (
 
 -- Nhân khẩu: mọi người sống trong căn hộ, kể cả người không có tài khoản.
 CREATE TABLE IF NOT EXISTS residents (
-    id           BIGINT       NOT NULL AUTO_INCREMENT,
-    apartment_id BIGINT       NOT NULL,
-    full_name    VARCHAR(100) NOT NULL,
-    dob          DATE         NULL,
-    id_card      VARCHAR(20)  NULL,                        -- CCCD/CMND
-    relation     VARCHAR(30)  NOT NULL,                    -- Chủ hộ, Vợ, Chồng, Con...
-    status       VARCHAR(20)  NOT NULL DEFAULT 'RESIDENT', -- RESIDENT / TEMP_AWAY / TEMP_RESIDENT
-    created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    id              BIGINT       NOT NULL AUTO_INCREMENT,
+    apartment_id    BIGINT       NOT NULL,
+    full_name       VARCHAR(100) NOT NULL,
+    gender          VARCHAR(10)  NULL,
+    dob             DATE         NULL,
+    id_card         VARCHAR(20)  NULL,                        -- CCCD/CMND
+    relation        VARCHAR(30)  NOT NULL,                    -- Chủ hộ, Vợ, Chồng, Con...
+    status          VARCHAR(20)  NOT NULL DEFAULT 'RESIDENT', -- RESIDENT / TEMP_AWAY / TEMP_RESIDENT
+    temp_start_date DATE         NULL,
+    temp_end_date   DATE         NULL,
+    temp_note       VARCHAR(255) NULL,
+    created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     CONSTRAINT fk_residents_apartment FOREIGN KEY (apartment_id) REFERENCES apartments (id) ON DELETE CASCADE
 ) ENGINE = InnoDB;
@@ -126,4 +130,16 @@ CREATE TABLE IF NOT EXISTS payments (
     PRIMARY KEY (id),
     CONSTRAINT fk_payments_bill FOREIGN KEY (bill_id) REFERENCES bills (id),
     CONSTRAINT fk_payments_collector FOREIGN KEY (collector_id) REFERENCES users (id)
+) ENGINE = InnoDB;
+
+-- Nhật ký thao tác hệ thống / Audit Log (NFR-005).
+CREATE TABLE IF NOT EXISTS activity_logs (
+    id          BIGINT       NOT NULL AUTO_INCREMENT,
+    username    VARCHAR(50)  NOT NULL,
+    action      VARCHAR(50)  NOT NULL,
+    target_type VARCHAR(50)  NOT NULL,
+    description VARCHAR(255) NOT NULL,
+    created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    INDEX idx_activity_logs_created_at (created_at)
 ) ENGINE = InnoDB;
