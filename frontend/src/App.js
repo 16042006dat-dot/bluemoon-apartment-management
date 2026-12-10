@@ -5,9 +5,12 @@ import {
   BarChartOutlined,
   CalendarOutlined,
   CarOutlined,
+  DashboardOutlined,
   DollarOutlined,
   FileTextOutlined,
+  HistoryOutlined,
   HomeOutlined,
+  IdcardOutlined,
   KeyOutlined,
   LogoutOutlined,
   TeamOutlined,
@@ -15,16 +18,20 @@ import {
 import viVN from 'antd/locale/vi_VN';
 import dayjs from 'dayjs';
 import 'dayjs/locale/vi';
-import { AuthProvider, useAuth } from './context/AuthContext';
 import ChangePasswordModal from './components/ChangePasswordModal';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { ROLES } from './utils/constants';
-import Login, { homePathFor } from './pages/Login';
+import ActivityLogs from './pages/ActivityLogs';
 import Apartments from './pages/Apartments';
+import Dashboard from './pages/Dashboard';
 import FeePeriodDetail from './pages/FeePeriodDetail';
 import FeePeriods from './pages/FeePeriods';
 import FeeTypes from './pages/FeeTypes';
+import ForgotPassword from './pages/ForgotPassword';
+import Login, { homePathFor } from './pages/Login';
 import MyPayments from './pages/MyPayments';
 import Register from './pages/Register';
+import Residents from './pages/Residents';
 import Users from './pages/Users';
 import Vehicles from './pages/Vehicles';
 
@@ -44,10 +51,13 @@ const FEE_MENU = [
 /** Menu bên trái theo vai trò. */
 const MENUS = {
   ADMIN: [
+    { key: '/dashboard', icon: <DashboardOutlined />, label: 'Tổng quan' },
     { key: '/apartments', icon: <HomeOutlined />, label: 'Căn hộ' },
+    { key: '/residents', icon: <IdcardOutlined />, label: 'Nhân khẩu' },
     { key: '/vehicles', icon: <CarOutlined />, label: 'Xe gửi' },
     ...FEE_MENU,
     { key: '/users', icon: <TeamOutlined />, label: 'Tài khoản' },
+    { key: '/activity-logs', icon: <HistoryOutlined />, label: 'Nhật ký' },
   ],
   ACCOUNTANT: FEE_MENU,
   USER: [{ key: '/my-payments', icon: <FileTextOutlined />, label: 'Căn hộ của tôi' }],
@@ -144,12 +154,16 @@ function App() {
             <Routes>
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
 
               <Route element={<ProtectedRoute roles={['ADMIN']} />}>
                 <Route element={<MainLayout />}>
+                  <Route path="/dashboard" element={<Dashboard />} />
                   <Route path="/apartments" element={<Apartments />} />
+                  <Route path="/residents" element={<Residents />} />
                   <Route path="/vehicles" element={<Vehicles />} />
                   <Route path="/users" element={<Users />} />
+                  <Route path="/activity-logs" element={<ActivityLogs />} />
                 </Route>
               </Route>
 

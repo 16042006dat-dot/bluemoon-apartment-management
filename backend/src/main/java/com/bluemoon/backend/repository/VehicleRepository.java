@@ -13,6 +13,8 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
 
     boolean existsByApartmentId(Long apartmentId);
 
+    long countByActiveTrue();
+
     @Query("SELECT v FROM Vehicle v JOIN FETCH v.apartment a WHERE (:apartmentId IS NULL OR a.id = :apartmentId) "
             + "AND (:type IS NULL OR v.vehicleType = :type) AND (:active IS NULL OR v.active = :active) "
             + "ORDER BY a.apartmentCode, v.licensePlate")

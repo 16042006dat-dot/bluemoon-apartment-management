@@ -45,6 +45,7 @@ public class BillService {
     private final UserRepository userRepository;
     private final FeeCalculator feeCalculator;
     private final BillMapper mapper;
+    private final ActivityLogService activityLogService;
 
     @Transactional(readOnly = true)
     public List<BillSummary> findAll(BillFilter filter) {
@@ -86,6 +87,10 @@ public class BillService {
             bills.add(bill);
         }
         billRepository.saveAll(bills);
+        if (!bills.isEmpty()) {
+            activityLogService.record("GENERATE", "PAYMENT",
+                    "Tạo " + bills.size() + " hóa đơn " + feeType.getName() + " (" + period.getName() + ")");
+        }
         return bills.size();
     }
 
@@ -116,6 +121,9 @@ public class BillService {
 
         bill.setAmountPaid(bill.getAmountPaid().add(amount));
         bill.setStatus(statusOf(bill));
+        activityLogService.recordForUser(collectorUsername, "PAY", "PAYMENT",
+                "Thu " + amount.stripTrailingZeros().toPlainString() + "đ - căn hộ "
+                        + bill.getApartment().getApartmentCode() + " (" + bill.getFeePeriod().getName() + ")");
         return getDetail(billId);
     }
 
