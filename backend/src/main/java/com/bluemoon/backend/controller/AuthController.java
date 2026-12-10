@@ -1,6 +1,7 @@
 package com.bluemoon.backend.controller;
 
 import com.bluemoon.backend.dto.auth.ChangePasswordRequest;
+import com.bluemoon.backend.dto.auth.ForgotPasswordResetRequest;
 import com.bluemoon.backend.dto.auth.LoginRequest;
 import com.bluemoon.backend.dto.auth.LoginResponse;
 import com.bluemoon.backend.dto.auth.RegisterRequest;
@@ -54,5 +55,19 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changePassword(@Valid @RequestBody ChangePasswordRequest request, Authentication authentication) {
         userService.changeOwnPassword(authentication.getName(), request.currentPassword(), request.newPassword());
+    }
+
+    /** Quên mật khẩu bước 1: gửi mã OTP tới email. */
+    @PostMapping("/forgot-password/send-otp")
+    public Map<String, String> sendForgotPasswordOtp(@Valid @RequestBody SendOtpRequest request) {
+        authService.sendForgotPasswordOtp(request.email());
+        return Map.of("message", "Đã gửi mã OTP đặt lại mật khẩu tới email");
+    }
+
+    /** Quên mật khẩu bước 2: xác thực OTP và đặt lại mật khẩu mới. */
+    @PostMapping("/forgot-password/reset")
+    public Map<String, String> resetPassword(@Valid @RequestBody ForgotPasswordResetRequest request) {
+        authService.resetPassword(request);
+        return Map.of("message", "Đặt lại mật khẩu thành công, bạn có thể đăng nhập bằng mật khẩu mới");
     }
 }

@@ -1,6 +1,7 @@
 package com.bluemoon.backend.service;
 
 import com.bluemoon.backend.config.JwtUtils;
+import com.bluemoon.backend.dto.auth.ForgotPasswordResetRequest;
 import com.bluemoon.backend.dto.auth.LoginRequest;
 import com.bluemoon.backend.dto.auth.LoginResponse;
 import com.bluemoon.backend.dto.auth.RegisterRequest;
@@ -35,6 +36,7 @@ public class AuthService {
     private final OtpService otpService;
     private final JwtUtils jwtUtils;
     private final UserMapper mapper;
+    private final ActivityLogService activityLogService;
 
     @Transactional(readOnly = true)
     public LoginResponse login(LoginRequest request) {
@@ -95,5 +97,27 @@ public class AuthService {
         return userRepository.findByUsername(username)
                 .map(mapper::toSummary)
                 .orElseThrow(() -> new UnauthorizedException("Tài khoản không tồn tại"));
+    }
+
+    /** Quên mật khẩu bước 1: gửi mã OTP tới email đã đăng ký. */
+    public void sendForgotPasswordOtp(String email) {
+        String normalized = email.trim().toLowerCase(Locale.ROOT);
+        if (!userRepository.existsByEmail(normalized)) {
+            throw new NotFoundException("Không tìm thấy tài khoản nào gắn với email " + normalized);
+        }
+        otpService.sendOtp(normalized);
+    }
+
+    /** Quên mật khẩu bước 2: xác thực OTP và đặt lại mật khẩu mới. */
+    @Transactional
+    public void resetPassword(ForgotPasswordResetRequest request) {
+        String email = request.email().trim().toLowerCase(Locale.ROOT);
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy tài khoản nào gắn với email " + email));
+        otpService.verifyOtp(email, request.otp());
+        passwordService.setPassword(user, request.newPassword());
+        userRepository.save(user);
+        activityLogService.recordForUser(user.getUsername(), "RESET_PASSWORD", "AUTH",
+                "Đặt lại mật khẩu qua OTP email");
     }
 }

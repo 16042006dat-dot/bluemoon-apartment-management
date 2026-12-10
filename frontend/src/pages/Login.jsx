@@ -5,7 +5,7 @@ import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { useAuth } from '../context/AuthContext';
 
 /** Trang chủ theo vai trò sau khi đăng nhập. */
-const HOME_PATHS = { ADMIN: '/apartments', ACCOUNTANT: '/fee-periods', USER: '/my-payments' };
+const HOME_PATHS = { ADMIN: '/dashboard', ACCOUNTANT: '/fee-periods', USER: '/my-payments' };
 export const homePathFor = (user) => HOME_PATHS[user?.role] || '/login';
 
 function Login() {
@@ -56,9 +56,12 @@ function Login() {
             Đăng nhập
           </Button>
         </Form>
-        <Typography.Paragraph style={{ textAlign: 'center', marginTop: 16, marginBottom: 0 }}>
-          Cư dân chưa có tài khoản? <Link to="/register">Đăng ký</Link>
-        </Typography.Paragraph>
+        <Flex justify="space-between" style={{ marginTop: 16 }}>
+          <Link to="/forgot-password">Quên mật khẩu?</Link>
+          <Typography.Text>
+            Chưa có tài khoản? <Link to="/register">Đăng ký</Link>
+          </Typography.Text>
+        </Flex>
       </Card>
     </Flex>
   );
