@@ -1,6 +1,7 @@
 package com.bluemoon.backend.service;
 
 import com.bluemoon.backend.dto.fee.*;
+import com.bluemoon.backend.entity.Bill;
 import com.bluemoon.backend.entity.FeePeriod;
 import com.bluemoon.backend.entity.FeeType;
 import com.bluemoon.backend.enums.CalculationMethod;
@@ -13,7 +14,6 @@ import com.bluemoon.backend.repository.BillRepository;
 import com.bluemoon.backend.repository.BillRepository.PeriodTotals;
 import com.bluemoon.backend.repository.FeePeriodRepository;
 import com.bluemoon.backend.repository.FeeTypeRepository;
-import com.bluemoon.backend.repository.PaymentRepository;
 import com.bluemoon.backend.util.SearchUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -33,7 +33,8 @@ public class FeeService {
     private final FeeTypeRepository feeTypeRepository;
     private final FeePeriodRepository feePeriodRepository;
     private final BillRepository billRepository;
-    private final PaymentRepository paymentRepository;
+    private final SoftDeleteService softDeleteService;
+    private final VehicleBillingService vehicleBillingService;
     private final BillService billService;
     private final FeeMapper mapper;
 
@@ -77,8 +78,8 @@ public class FeeService {
     @Transactional
     public void deleteFeeType(Long id) {
         FeeType feeType = feeType(id);
-        if (feePeriodRepository.countByFeeTypeId(id) > 0) {
-            throw new ConflictException("Không thể xóa loại phí đã có đợt thu: " + feeType.getName());
+        if (feePeriodRepository.existsByFeeTypeId(id)) {
+            throw new ConflictException("Không thể xóa loại phí đã có đợt thu (kể cả đợt thu đã xóa): " + feeType.getName());
         }
         feeTypeRepository.delete(feeType);
     }
@@ -88,7 +89,10 @@ public class FeeService {
     @Transactional(readOnly = true)
     public List<FeePeriodSummary> findFeePeriods(FeePeriodFilter filter) {
         Map<Long, PeriodTotals> totals = totalsByPeriod();
-        return feePeriodRepository.search(filter.feeTypeId()).stream()
+        List<FeePeriod> periods = filter.onlyDeleted()
+                ? feePeriodRepository.findDeleted(filter.feeTypeId())
+                : feePeriodRepository.search(filter.feeTypeId());
+        return periods.stream()
                 .filter(p -> filter.status() == null || statusOf(p) == filter.status())
                 .map(p -> mapper.toSummary(p, statusOf(p), totals.get(p.getId())))
                 .toList();
@@ -145,14 +149,27 @@ public class FeeService {
         return toDetail(period);
     }
 
+    /** Xóa mềm đợt thu cùng các hóa đơn. Còn hóa đơn đã nộp tiền thì không cho xóa. */
     @Transactional
     public void deleteFeePeriod(Long id) {
         FeePeriod period = feePeriod(id);
-        if (paymentRepository.existsByBillFeePeriodId(id)) {
+        List<Bill> bills = billRepository.findByPeriodForUpdate(id);
+        if (bills.stream().anyMatch(b -> b.getAmountPaid().signum() > 0)) {
             throw new ConflictException("Không thể xóa đợt thu đã có hộ nộp tiền: " + period.getName());
         }
-        billRepository.deleteByPeriod(id);
-        feePeriodRepository.delete(period);
+        softDeleteService.deleteWithBills(period, bills);
+    }
+
+    /** Khôi phục đợt thu và các hóa đơn bị xóa cùng lúc; hóa đơn đã xóa riêng trước đó vẫn giữ trạng thái xóa. */
+    @Transactional
+    public FeePeriodDetail restoreFeePeriod(Long id) {
+        FeePeriod period = feePeriodRepository.findById(id).filter(FeePeriod::isDeleted)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy đợt thu đã xóa id=" + id));
+        availablePeriodName(period.getFeeType().getId(), period.getName(), null);
+        List<Bill> bills = billRepository.findByFeePeriodIdAndDeletedAt(id, period.getDeletedAt());
+        period.markRestored();
+        bills.stream().filter(vehicleBillingService::recalculateForRestore).forEach(Bill::markRestored);
+        return toDetail(period);
     }
 
     // ------------------------------------------------------------------
@@ -168,7 +185,7 @@ public class FeeService {
     }
 
     private FeeTypeDetail toDetail(FeeType feeType) {
-        return mapper.toDetail(feeType, feePeriodRepository.countByFeeTypeId(feeType.getId()));
+        return mapper.toDetail(feeType, feePeriodRepository.countByFeeTypeIdAndDeletedAtIsNull(feeType.getId()));
     }
 
     private FeePeriodDetail toDetail(FeePeriod period) {
@@ -194,7 +211,7 @@ public class FeeService {
 
     private String availablePeriodName(Long feeTypeId, String rawName, String currentName) {
         String name = rawName.trim();
-        if (!name.equals(currentName) && feePeriodRepository.existsByFeeTypeIdAndName(feeTypeId, name)) {
+        if (!name.equals(currentName) && feePeriodRepository.existsByFeeTypeIdAndNameAndDeletedAtIsNull(feeTypeId, name)) {
             throw new ConflictException("Loại phí này đã có đợt thu tên: " + name);
         }
         return name;

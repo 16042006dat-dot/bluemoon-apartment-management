@@ -18,13 +18,13 @@ import java.time.format.DateTimeFormatter;
 @Entity
 @Table(
         name = "bills",
-        uniqueConstraints = @UniqueConstraint(name = "uk_bills_apartment_period", columnNames = {"apartment_id", "fee_period_id"})
+        uniqueConstraints = @UniqueConstraint(name = "uk_bills_apartment_period", columnNames = {"apartment_id", "fee_period_id", "deleted_key"})
 )
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class Bill {
+public class Bill extends SoftDeletable {
 
     private static final int NOTE_LENGTH = 500;
 
@@ -57,7 +57,7 @@ public class Bill {
     @Column(nullable = false, length = 20)
     private BillStatus status = BillStatus.UNPAID;
 
-    /** Lý do hóa đơn thay đổi: đổi xe, truy thu, không hoàn tiền... Mỗi dòng 1 lần, mới nhất ở cuối. */
+    /** Lý do hóa đơn thay đổi: đổi xe, truy thu, hoàn tiền... Mỗi dòng 1 lần, mới nhất ở cuối. */
     @Column(length = NOTE_LENGTH)
     private String note;
 

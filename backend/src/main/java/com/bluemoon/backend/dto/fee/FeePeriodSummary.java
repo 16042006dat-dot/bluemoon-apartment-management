@@ -5,6 +5,7 @@ import com.bluemoon.backend.enums.FeePeriodStatus;
 import com.bluemoon.backend.enums.VehicleType;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 /** Một dòng trong danh sách đợt thu, kèm tiến độ thu tiền. */
 public record FeePeriodSummary(
@@ -21,5 +22,7 @@ public record FeePeriodSummary(
         long billCount,
         long paidCount,
         BigDecimal totalDue,
-        BigDecimal totalCollected
+        BigDecimal totalCollected,
+        LocalDateTime deletedAt,
+        String deletedByName
 ) {}

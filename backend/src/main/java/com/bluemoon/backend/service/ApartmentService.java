@@ -72,13 +72,13 @@ public class ApartmentService {
     public void delete(Long id) {
         Apartment apartment = findEntity(id);
         if (billRepository.existsByApartmentId(id)) {
-            throw new ConflictException("Không thể xóa căn hộ đã có hóa đơn: " + apartment.getApartmentCode());
+            throw new ConflictException("Không thể xóa căn hộ đã có hóa đơn (kể cả hóa đơn đã xóa): " + apartment.getApartmentCode());
         }
         if (userRepository.existsByApartmentId(id)) {
             throw new ConflictException("Không thể xóa căn hộ đang gắn với tài khoản cư dân: " + apartment.getApartmentCode());
         }
         if (vehicleRepository.existsByApartmentId(id)) {
-            throw new ConflictException("Không thể xóa căn hộ đang có xe gửi: " + apartment.getApartmentCode());
+            throw new ConflictException("Không thể xóa căn hộ đã đăng ký xe (kể cả xe đã xóa): " + apartment.getApartmentCode());
         }
         apartmentRepository.delete(apartment);
     }

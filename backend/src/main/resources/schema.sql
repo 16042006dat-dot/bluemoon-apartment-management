@@ -3,6 +3,7 @@
 -- Backend tự chạy file này mỗi lần khởi động (spring.sql.init.mode=always),
 -- sau đó Hibernate chỉ KIỂM TRA entity có khớp bảng không (ddl-auto=validate).
 -- Muốn đổi cấu trúc bảng: sửa file này VÀ entity tương ứng.
+-- fee_periods, bills, vehicles được XÓA MỀM (deleted_at), không xóa dòng khỏi DB. payments không bao giờ bị xóa.
 -- =====================================================================
 
 -- Căn hộ. owner_name, number_of_members, status được tự cập nhật theo bảng residents.
@@ -78,8 +79,12 @@ CREATE TABLE IF NOT EXISTS fee_periods (
     end_date    DATE          NOT NULL,
     description VARCHAR(255)  NULL,
     created_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted_at    DATETIME      NULL,                     -- NULL = đang dùng, có giá trị = đã xóa mềm
+    deleted_by    BIGINT        NULL,                     -- Tài khoản đã xóa
+    deleted_key   BIGINT        NOT NULL DEFAULT 0,       -- 0 = đang dùng, = id khi đã xóa: để UNIQUE chỉ tính dòng đang dùng
     PRIMARY KEY (id),
-    CONSTRAINT uk_fee_periods_type_name UNIQUE (fee_type_id, name),
+    CONSTRAINT uk_fee_periods_type_name UNIQUE (fee_type_id, name, deleted_key),
+    CONSTRAINT fk_fee_periods_deleted_by FOREIGN KEY (deleted_by) REFERENCES users (id) ON DELETE SET NULL,
     CONSTRAINT fk_fee_periods_fee_type FOREIGN KEY (fee_type_id) REFERENCES fee_types (id)
 ) ENGINE = InnoDB;
 
@@ -92,10 +97,14 @@ CREATE TABLE IF NOT EXISTS bills (
     amount_due    DECIMAL(15,2) NULL,                     -- NULL = khoản tự nguyện, hộ tự quyết số tiền
     amount_paid   DECIMAL(15,2) NOT NULL DEFAULT 0,       -- Tổng các lần nộp trong bảng payments
     status        VARCHAR(20)   NOT NULL DEFAULT 'UNPAID', -- UNPAID / PARTIAL / PAID
-    note          VARCHAR(500)  NULL,                     -- Lý do hóa đơn thay đổi (đổi xe, truy thu, không hoàn tiền)
+    note          VARCHAR(500)  NULL,                     -- Lý do hóa đơn thay đổi (đổi xe, truy thu, hoàn tiền)
     created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted_at    DATETIME      NULL,                     -- NULL = đang dùng, có giá trị = đã xóa mềm
+    deleted_by    BIGINT        NULL,                     -- Tài khoản đã xóa
+    deleted_key   BIGINT        NOT NULL DEFAULT 0,       -- 0 = đang dùng, = id khi đã xóa: để UNIQUE chỉ tính dòng đang dùng
     PRIMARY KEY (id),
-    CONSTRAINT uk_bills_apartment_period UNIQUE (apartment_id, fee_period_id),
+    CONSTRAINT uk_bills_apartment_period UNIQUE (apartment_id, fee_period_id, deleted_key),
+    CONSTRAINT fk_bills_deleted_by FOREIGN KEY (deleted_by) REFERENCES users (id) ON DELETE SET NULL,
     CONSTRAINT fk_bills_apartment FOREIGN KEY (apartment_id) REFERENCES apartments (id),
     CONSTRAINT fk_bills_fee_period FOREIGN KEY (fee_period_id) REFERENCES fee_periods (id)
 ) ENGINE = InnoDB;
@@ -110,13 +119,17 @@ CREATE TABLE IF NOT EXISTS vehicles (
     active        BOOLEAN     NOT NULL DEFAULT TRUE, -- FALSE = đã ngừng gửi, không tính phí
     covering_bill_id BIGINT   NULL,                  -- Xe đổi loại sau khi đã nộp tiền: vẫn tính trên hóa đơn này đến hết đợt
     created_at    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted_at    DATETIME      NULL,                     -- NULL = đang dùng, có giá trị = đã xóa mềm
+    deleted_by    BIGINT        NULL,                     -- Tài khoản đã xóa
+    deleted_key   BIGINT        NOT NULL DEFAULT 0,       -- 0 = đang dùng, = id khi đã xóa: để UNIQUE chỉ tính dòng đang dùng
     PRIMARY KEY (id),
-    CONSTRAINT uk_vehicles_license_plate UNIQUE (license_plate),
+    CONSTRAINT uk_vehicles_license_plate UNIQUE (license_plate, deleted_key),
+    CONSTRAINT fk_vehicles_deleted_by FOREIGN KEY (deleted_by) REFERENCES users (id) ON DELETE SET NULL,
     CONSTRAINT fk_vehicles_apartment FOREIGN KEY (apartment_id) REFERENCES apartments (id),
-    CONSTRAINT fk_vehicles_covering_bill FOREIGN KEY (covering_bill_id) REFERENCES bills (id)
+    CONSTRAINT fk_vehicles_covering_bill FOREIGN KEY (covering_bill_id) REFERENCES bills (id) ON DELETE SET NULL
 ) ENGINE = InnoDB;
 
--- Lịch sử thanh toán: 1 hóa đơn có thể nộp nhiều lần.
+-- Lịch sử thanh toán: 1 hóa đơn có thể nộp nhiều lần. Hoàn tiền = thêm 1 dòng số tiền âm, không sửa / xóa dòng cũ.
 CREATE TABLE IF NOT EXISTS payments (
     id           BIGINT        NOT NULL AUTO_INCREMENT,
     bill_id      BIGINT        NOT NULL,

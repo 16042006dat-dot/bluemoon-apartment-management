@@ -4,6 +4,7 @@ import com.bluemoon.backend.dto.bill.BillDetail;
 import com.bluemoon.backend.dto.bill.BillFilter;
 import com.bluemoon.backend.dto.bill.BillSummary;
 import com.bluemoon.backend.dto.bill.PaymentCreateRequest;
+import com.bluemoon.backend.dto.bill.PaymentRefundRequest;
 import com.bluemoon.backend.service.BillService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -38,5 +39,25 @@ public class BillController {
     public BillDetail addPayment(@PathVariable Long id, @Valid @RequestBody PaymentCreateRequest request,
                                  Authentication authentication) {
         return billService.addPayment(id, request, authentication.getName());
+    }
+
+    /** Hoàn tiền / sửa khoản thu nhầm. */
+    @PostMapping("/{id}/refunds")
+    @ResponseStatus(HttpStatus.CREATED)
+    public BillDetail refund(@PathVariable Long id, @Valid @RequestBody PaymentRefundRequest request,
+                             Authentication authentication) {
+        return billService.refund(id, request, authentication.getName());
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable Long id) {
+        billService.delete(id);
+    }
+
+    /** Khôi phục hóa đơn đã xóa. Xem danh sách đã xóa: GET ?deleted=true */
+    @PostMapping("/{id}/restore")
+    public BillDetail restore(@PathVariable Long id) {
+        return billService.restore(id);
     }
 }

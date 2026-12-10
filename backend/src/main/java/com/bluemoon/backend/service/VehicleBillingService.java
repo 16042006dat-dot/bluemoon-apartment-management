@@ -44,6 +44,7 @@ public class VehicleBillingService {
     private final FeeTypeRepository feeTypeRepository;
     private final FeePeriodRepository feePeriodRepository;
     private final BillRepository billRepository;
+    private final SoftDeleteService softDeleteService;
 
     /** Thông tin tính phí của xe tại một thời điểm. */
     public record Charge(Long apartmentId, VehicleType type, boolean active, Long coveringBillId) {
@@ -71,6 +72,27 @@ public class VehicleBillingService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void onDeleted(Charge before, String licensePlate) {
         sync(before, null, licensePlate);
+    }
+
+    /**
+     * Tính lại hóa đơn gửi xe sắp khôi phục theo số xe hiện tại, vì xe có thể đã thay đổi trong lúc hóa đơn bị xóa.
+     * Trả về false nếu căn hộ không còn xe phải tính phí trong đợt. Loại phí khác và đợt đã kết thúc thì giữ nguyên.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean recalculateForRestore(Bill bill) {
+        FeePeriod period = bill.getFeePeriod();
+        VehicleType type = period.getFeeType().getVehicleType();
+        if (type == null || period.getEndDate().isBefore(LocalDate.now())) {
+            return true;
+        }
+        long count = vehicleRepository.countBillable(bill.getApartment().getId(), type, period.getStartDate(), period.getEndDate());
+        if (count == 0) {
+            return false;
+        }
+        bill.setQuantity(BigDecimal.valueOf(count));
+        bill.setAmountDue(period.getUnitPrice().multiply(BigDecimal.valueOf(count)));
+        bill.setStatus(BillService.statusOf(bill));
+        return true;
     }
 
     private void sync(Charge before, Vehicle vehicle, String plate) {
@@ -129,7 +151,7 @@ public class VehicleBillingService {
         }
 
         BigDecimal target = period.getUnitPrice().multiply(BigDecimal.valueOf(count));
-        for (Vehicle covered : vehicleRepository.findByCoveringBillIdAndActiveTrue(bill.getId())) {
+        for (Vehicle covered : vehicleRepository.findByCoveringBillIdAndActiveTrueAndDeletedAtIsNull(bill.getId())) {
             target = target.add(priceOf(covered.getVehicleType(), period));
             count++;
         }
@@ -144,7 +166,8 @@ public class VehicleBillingService {
             bill.addNote(reason + (paid.signum() > 0 ? ", truy thu " : ", cộng thêm ") + money(extra));
         } else if (paid.signum() == 0) {
             if (count == 0) {
-                billRepository.delete(bill);
+                bill.addNote(reason + ", không còn xe nên xóa hóa đơn");
+                softDeleteService.deleteBill(bill);
                 return;
             }
             bill.addNote(reason + ", giảm " + money(bill.getAmountDue().subtract(target)));
@@ -201,7 +224,7 @@ public class VehicleBillingService {
     }
 
     /** 1130000 -> "1.130.000đ" */
-    private static String money(BigDecimal amount) {
+    static String money(BigDecimal amount) {
         return String.format(Locale.GERMANY, "%,.0fđ", amount);
     }
 }

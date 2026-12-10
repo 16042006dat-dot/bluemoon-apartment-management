@@ -384,6 +384,146 @@ class BlueMoonIntegrationTest {
         ok("GET", "/api/admin/statistics/export?month=2020-01&feeTypeId=" + service, null, admin);
     }
 
+    // ------------------------------ Xóa mềm ------------------------------
+
+    private void assertRows(String table, int total) {
+        assertEquals(total, ((Number) entityManager.createNativeQuery("SELECT COUNT(*) FROM " + table).getSingleResult()).intValue(), table);
+    }
+
+    private static String billUrl(String bills, int index) {
+        int id = read(bills, "$[" + index + "].id");
+        return "/api/admin/bills/" + id;
+    }
+
+    @Test
+    void deletedPeriodIsHiddenEverywhereAndCanBeRestored() throws Exception {
+        int type = createFeeType("Phí quản lý", "FIXED", 1000);
+        int period = createPeriod(type, "Tháng này");
+        String url = "/api/admin/fee-periods/" + period;
+        String bills = ok("GET", "/api/admin/bills?feePeriodId=" + period, null, admin);
+        String first = billUrl(bills, 0);
+        call(204, "DELETE", first, null, admin); // xóa riêng trước khi xóa đợt
+        entityManager.createNativeQuery("UPDATE bills SET deleted_at = '2026-01-01 00:00:00' WHERE deleted_at IS NOT NULL").executeUpdate();
+        call(204, "DELETE", url, null, admin);
+
+        assertRows("fee_periods", 1);
+        assertRows("bills", 50);
+        call(404, "GET", url, null, admin);
+        call(404, "DELETE", url, null, admin);
+        call(404, "POST", url + "/bills", null, admin);
+        call(404, "POST", first + "/payments", "{\"amountPaid\":1000}", admin);
+        call(404, "POST", billUrl(bills, 1) + "/payments", "{\"amountPaid\":1000}", admin);
+        assertEquals(0, size(ok("GET", "/api/admin/fee-periods", null, admin)));
+        assertEquals(0, size(ok("GET", "/api/admin/bills", null, admin)));
+        String stats = ok("GET", "/api/admin/statistics/contributions", null, admin);
+        assertEquals(0, number(stats, "$.totalBills"));
+        assertEquals(0, number(stats, "$.periods.length()"));
+        call(404, "GET", "/api/admin/statistics/export?feePeriodId=" + period, null, admin);
+        call(409, "DELETE", "/api/admin/fee-types/" + type, null, admin);
+        call(409, "POST", first + "/restore", null, admin); // đợt thu còn đang bị xóa
+
+        String trash = ok("GET", "/api/admin/fee-periods?deleted=true", null, admin);
+        assertEquals(1, size(trash));
+        assertNotNull(text(trash, "$[0].deletedAt"));
+        assertNotNull(text(trash, "$[0].deletedByName"));
+
+        // Tạo lại được đợt cùng tên; khi đó không cho khôi phục trùng tên
+        int again = createPeriod(type, "Tháng này");
+        call(409, "POST", url + "/restore", null, admin);
+        call(204, "DELETE", "/api/admin/fee-periods/" + again, null, admin);
+
+        assertEquals(49, number(ok("POST", url + "/restore", null, admin), "$.billCount"), "hóa đơn xóa riêng không tự quay lại");
+        ok("POST", first + "/restore", null, admin);
+        assertEquals(50, number(ok("GET", url, null, admin), "$.billCount"));
+        call(404, "POST", url + "/restore", null, admin);
+    }
+
+    @Test
+    void paidBillMustBeRefundedBeforeDeletingAndPaymentsAreKept() throws Exception {
+        int period = createPeriod(createFeeType("Phí quản lý", "FIXED", 1000), "Tháng này");
+        String list = "/api/admin/bills?feePeriodId=" + period;
+        String bill = billUrl(ok("GET", list, null, admin), 0);
+        call(201, "POST", bill + "/payments", "{\"amountPaid\":1000}", admin);
+        call(409, "DELETE", bill, null, admin);
+        call(409, "DELETE", "/api/admin/fee-periods/" + period, null, admin);
+
+        call(400, "POST", bill + "/refunds", "{\"amount\":1001,\"reason\":\"Thu nhầm\"}", admin);
+        call(400, "POST", bill + "/refunds", "{\"amount\":100,\"reason\":\" \"}", admin);
+        assertEquals("PARTIAL", text(call(201, "POST", bill + "/refunds",
+                "{\"amount\":400,\"reason\":\"Thu nhầm\"}", admin), "$.bill.status"));
+        assertEquals(600, number(ok("GET", "/api/admin/statistics/contributions", null, admin), "$.totalCollected"));
+        String refunded = call(201, "POST", bill + "/refunds", "{\"amount\":600,\"reason\":\"Thu nhầm\"}", admin);
+        assertEquals("UNPAID", text(refunded, "$.bill.status"));
+        assertEquals(1000, number(refunded, "$.payments[0].amountPaid"));
+        assertEquals(-600, number(refunded, "$.payments[2].amountPaid"));
+
+        call(204, "DELETE", bill, null, admin);
+        assertRows("payments", 3);
+        call(404, "POST", bill + "/payments", "{\"amountPaid\":1000}", admin);
+        call(404, "POST", bill + "/refunds", "{\"amount\":1,\"reason\":\"x\"}", admin);
+        assertEquals(49, size(ok("GET", list, null, admin)));
+        assertEquals(1, size(ok("GET", list + "&deleted=true", null, admin)));
+        assertEquals(3, number(ok("GET", bill, null, admin), "$.payments.length()"), "vẫn tra được lịch sử thu tiền");
+
+        // "Tạo hóa đơn còn thiếu" sinh hóa đơn mới thì không khôi phục trùng
+        ok("POST", "/api/admin/fee-periods/" + period + "/bills", null, admin);
+        call(409, "POST", bill + "/restore", null, admin);
+    }
+
+    @Test
+    void deletedVehicleCanBeRestoredAndPlateReused() throws Exception {
+        int[] s = parkingSetup("MOTORBIKE", false);
+        String vehicle = "/api/admin/vehicles/" + s[1];
+        call(204, "DELETE", vehicle, null, admin);
+        assertRows("vehicles", 3);
+        call(404, "GET", vehicle, null, admin);
+        assertEquals(0, size(billsOf(s[2], s[0])));
+        assertEquals(1, size(ok("GET", "/api/admin/vehicles?deleted=true", null, admin)));
+
+        ok("POST", vehicle + "/restore", null, admin);
+        assertBill(billsOf(s[2], s[0]), 70000, 0, "UNPAID", "Thêm xe 29B1-111.11");
+
+        call(204, "DELETE", vehicle, null, admin);
+        addVehicle(s[0], "29B1-111.11", "MOTORBIKE", true);
+        call(409, "POST", vehicle + "/restore", null, admin);
+    }
+
+    @Test
+    void deletedPaidVehicleIsRestoredWithoutChargingAgain() throws Exception {
+        int[] s = parkingSetup("MOTORBIKE", true);
+        String pay = payUrl(billsOf(s[2], s[0]));
+        call(201, "POST", pay, "{\"amountPaid\":70000}", admin);
+        saveVehicle(s, "CAR", true);
+        call(201, "POST", pay, "{\"amountPaid\":1130000}", admin);
+        call(204, "DELETE", "/api/admin/vehicles/" + s[1], null, admin);
+        ok("POST", "/api/admin/vehicles/" + s[1] + "/restore", null, admin);
+        assertBill(billsOf(s[2], s[0]), 1200000, 1200000, "PAID", "");
+        assertEquals(0, size(billsOf(s[3], s[0])), "không tính thêm ở đợt ô tô");
+    }
+
+    @Test
+    void deletingBillReleasesCoveredVehicleAndRestoreRecalculates() throws Exception {
+        int[] s = parkingSetup("MOTORBIKE", true);
+        String bill = billUrl(billsOf(s[2], s[0]), 0);
+        call(201, "POST", bill + "/payments", "{\"amountPaid\":70000}", admin);
+        saveVehicle(s, "CAR", true); // xe đang được tính trên hóa đơn xe máy
+        call(201, "POST", bill + "/refunds", "{\"amount\":70000,\"reason\":\"Thu nhầm\"}", admin);
+        call(204, "DELETE", bill, null, admin);
+        assertNull(entityManager.createNativeQuery("SELECT covering_bill_id FROM vehicles WHERE id = " + s[1]).getSingleResult());
+
+        ok("POST", "/api/admin/fee-periods/" + s[3] + "/bills", null, admin);
+        assertEquals(1200000, number(billsOf(s[3], s[0]), "$[0].amountDue"), "xe được tính phí lại ở đợt ô tô");
+        call(409, "POST", bill + "/restore", null, admin); // căn này không còn xe máy
+        call(204, "DELETE", "/api/admin/fee-periods/" + s[3], null, admin);
+
+        saveVehicle(s, "MOTORBIKE", true);
+        call(204, "DELETE", billUrl(billsOf(s[2], s[0]), 0), null, admin);
+        ok("POST", bill + "/restore", null, admin);
+        assertEquals(70000, number(billsOf(s[2], s[0]), "$[0].amountDue"), "tính lại theo xe hiện tại, không phải 1.200.000đ cũ");
+        assertEquals(1, number(ok("POST", "/api/admin/fee-periods/" + s[3] + "/restore", null, admin), "$.billCount"),
+                "hóa đơn của căn không còn ô tô vẫn nằm ở mục đã xóa");
+    }
+
     @Test
     void forgotPasswordResetsByOtp() throws Exception {
         User user = newUser(Role.USER);

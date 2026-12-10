@@ -116,12 +116,12 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public List<BillSummary> getMyBills(String username) {
-        return billService.findAll(new BillFilter(null, myApartmentId(username), null));
+        return billService.findAll(new BillFilter(null, myApartmentId(username), null, false));
     }
 
     @Transactional(readOnly = true)
     public List<VehicleSummary> getMyVehicles(String username) {
-        return vehicleService.findAll(new VehicleFilter(myApartmentId(username), null, null));
+        return vehicleService.findAll(new VehicleFilter(myApartmentId(username), null, null, false));
     }
 
     // ------------------------------------------------------------------

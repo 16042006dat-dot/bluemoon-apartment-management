@@ -32,6 +32,7 @@ public class VehicleService {
     private final FeeTypeRepository feeTypeRepository;
     private final ApartmentService apartmentService;
     private final VehicleBillingService vehicleBillingService;
+    private final SoftDeleteService softDeleteService;
     private final VehicleMapper mapper;
 
     @Transactional(readOnly = true)
@@ -40,7 +41,10 @@ public class VehicleService {
         for (VehicleType type : VehicleType.values()) {
             fees.put(type, monthlyFee(type));
         }
-        return vehicleRepository.search(filter.apartmentId(), filter.vehicleType(), filter.active()).stream()
+        List<Vehicle> vehicles = filter.onlyDeleted()
+                ? vehicleRepository.findDeleted(filter.apartmentId())
+                : vehicleRepository.search(filter.apartmentId(), filter.vehicleType(), filter.active());
+        return vehicles.stream()
                 .map(v -> mapper.toSummary(v, fees.get(v.getVehicleType())))
                 .toList();
     }
@@ -74,13 +78,26 @@ public class VehicleService {
     public void delete(Long id) {
         Vehicle vehicle = findEntity(id);
         VehicleBillingService.Charge before = VehicleBillingService.Charge.of(vehicle);
-        vehicleRepository.delete(vehicle);
+        softDeleteService.delete(vehicle);
         vehicleBillingService.onDeleted(before, vehicle.getLicensePlate());
+    }
+
+    /** Khôi phục xe đã xóa; nếu xe đang gửi thì hóa đơn của đợt đang mở được tính lại như khi thêm xe. */
+    @Transactional
+    public VehicleDetail restore(Long id) {
+        Vehicle vehicle = vehicleRepository.findById(id).filter(Vehicle::isDeleted)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy xe đã xóa id=" + id));
+        if (vehicleRepository.existsByLicensePlateAndDeletedAtIsNull(vehicle.getLicensePlate())) {
+            throw new ConflictException("Biển số đã được đăng ký lại cho xe khác: " + vehicle.getLicensePlate());
+        }
+        vehicle.markRestored();
+        vehicleBillingService.onCreated(vehicle);
+        return toDetail(vehicle);
     }
 
     private void apply(Vehicle vehicle, Long apartmentId, String rawPlate, VehicleType type, String brand, Boolean active) {
         String plate = rawPlate.replace(" ", "").toUpperCase(Locale.ROOT);
-        if (!plate.equals(vehicle.getLicensePlate()) && vehicleRepository.existsByLicensePlate(plate)) {
+        if (!plate.equals(vehicle.getLicensePlate()) && vehicleRepository.existsByLicensePlateAndDeletedAtIsNull(plate)) {
             throw new ConflictException("Biển số đã được đăng ký: " + plate);
         }
         vehicle.setApartment(apartmentService.findEntity(apartmentId));
@@ -99,7 +116,7 @@ public class VehicleService {
     }
 
     private Vehicle findEntity(Long id) {
-        return vehicleRepository.findById(id)
+        return vehicleRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy xe id=" + id));
     }
 }

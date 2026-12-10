@@ -4,6 +4,7 @@ import com.bluemoon.backend.dto.bill.BillDetail;
 import com.bluemoon.backend.dto.bill.BillFilter;
 import com.bluemoon.backend.dto.bill.BillSummary;
 import com.bluemoon.backend.dto.bill.PaymentCreateRequest;
+import com.bluemoon.backend.dto.bill.PaymentRefundRequest;
 import com.bluemoon.backend.entity.Apartment;
 import com.bluemoon.backend.entity.Bill;
 import com.bluemoon.backend.entity.FeePeriod;
@@ -44,14 +45,19 @@ public class BillService {
     private final VehicleRepository vehicleRepository;
     private final UserRepository userRepository;
     private final FeeCalculator feeCalculator;
+    private final SoftDeleteService softDeleteService;
+    private final VehicleBillingService vehicleBillingService;
     private final BillMapper mapper;
 
     @Transactional(readOnly = true)
     public List<BillSummary> findAll(BillFilter filter) {
-        return billRepository.search(filter.feePeriodId(), filter.apartmentId(), filter.status())
-                .stream().map(mapper::toSummary).toList();
+        List<Bill> bills = filter.onlyDeleted()
+                ? billRepository.findDeleted(filter.feePeriodId(), filter.apartmentId())
+                : billRepository.search(filter.feePeriodId(), filter.apartmentId(), filter.status());
+        return bills.stream().map(mapper::toSummary).toList();
     }
 
+    /** Xem được cả hóa đơn đã xóa, để tra lại lịch sử thu tiền. */
     @Transactional(readOnly = true)
     public BillDetail getDetail(Long id) {
         Bill bill = billRepository.findById(id).orElseThrow(() -> notFound(id));
@@ -103,20 +109,69 @@ public class BillService {
                         + bill.getRemaining().stripTrailingZeros().toPlainString() + "đ)");
             }
         }
+        savePayment(bill, amount, request.paymentDate() == null ? LocalDate.now() : request.paymentDate(),
+                collectorUsername, SearchUtil.trimToNull(request.note()));
+        return getDetail(billId);
+    }
+
+    /** Hoàn tiền: ghi thêm 1 dòng thanh toán âm, giữ nguyên các lần nộp cũ. */
+    @Transactional
+    public BillDetail refund(Long billId, PaymentRefundRequest request, String collectorUsername) {
+        Bill bill = billRepository.findForUpdate(billId).orElseThrow(() -> notFound(billId));
+        BigDecimal amount = request.amount().setScale(2, RoundingMode.HALF_UP);
+        if (amount.compareTo(bill.getAmountPaid()) > 0) {
+            throw new BadRequestException("Số tiền hoàn vượt quá số đã nộp ("
+                    + VehicleBillingService.money(bill.getAmountPaid()) + ")");
+        }
+        String reason = request.reason().trim();
+        savePayment(bill, amount.negate(), LocalDate.now(), collectorUsername, "Hoàn tiền: " + reason);
+        bill.addNote("Hoàn tiền " + VehicleBillingService.money(amount) + ": " + reason);
+        return getDetail(billId);
+    }
+
+    /** Xóa mềm 1 hóa đơn. Hóa đơn đang giữ tiền của hộ dân thì phải hoàn tiền trước. */
+    @Transactional
+    public void delete(Long id) {
+        Bill bill = billRepository.findForUpdate(id).orElseThrow(() -> notFound(id));
+        if (bill.getAmountPaid().signum() > 0) {
+            throw new ConflictException("Không thể xóa hóa đơn đã nộp tiền. Nếu thu nhầm, hãy hoàn tiền trước");
+        }
+        softDeleteService.deleteBill(bill);
+    }
+
+    @Transactional
+    public BillDetail restore(Long id) {
+        Bill bill = billRepository.findById(id).filter(Bill::isDeleted)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy hóa đơn đã xóa id=" + id));
+        String apartmentCode = bill.getApartment().getApartmentCode();
+        if (bill.getFeePeriod().isDeleted()) {
+            throw new ConflictException("Đợt thu của hóa đơn này đã bị xóa, hãy khôi phục đợt thu trước");
+        }
+        if (billRepository.existsByFeePeriodIdAndApartmentIdAndDeletedAtIsNull(
+                bill.getFeePeriod().getId(), bill.getApartment().getId())) {
+            throw new ConflictException("Căn hộ " + apartmentCode + " đã có hóa đơn khác trong đợt thu này");
+        }
+        if (!vehicleBillingService.recalculateForRestore(bill)) {
+            throw new ConflictException("Căn hộ " + apartmentCode + " không còn xe phải tính phí trong đợt thu này");
+        }
+        bill.markRestored();
+        return getDetail(id);
+    }
+
+    /** amount âm = hoàn tiền. */
+    private void savePayment(Bill bill, BigDecimal amount, LocalDate date, String collectorUsername, String note) {
         User collector = userRepository.findByUsername(collectorUsername)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy tài khoản: " + collectorUsername));
-
         Payment payment = new Payment();
         payment.setBill(bill);
         payment.setAmountPaid(amount);
-        payment.setPaymentDate(request.paymentDate() == null ? LocalDate.now() : request.paymentDate());
+        payment.setPaymentDate(date);
         payment.setCollector(collector);
-        payment.setNote(SearchUtil.trimToNull(request.note()));
+        payment.setNote(note);
         paymentRepository.save(payment);
 
         bill.setAmountPaid(bill.getAmountPaid().add(amount));
         bill.setStatus(statusOf(bill));
-        return getDetail(billId);
     }
 
     /** Khoản tự nguyện: nộp bao nhiêu cũng là PAID. */
@@ -132,6 +187,6 @@ public class BillService {
     }
 
     private static NotFoundException notFound(Long id) {
-        return new NotFoundException("Không tìm thấy hóa đơn id=" + id);
+        return new NotFoundException("Không tìm thấy hóa đơn id=" + id + " (có thể đã bị xóa)");
     }
 }
