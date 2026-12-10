@@ -146,7 +146,7 @@ function Statistics() {
       <Row gutter={[16, 16]}>
         {[
           { title: 'Tổng phải thu', value: formatMoney(stats?.totalDue) },
-          { title: 'Đã thu', value: formatMoney(stats?.totalCollected) },
+          { title: 'Đã thu (gồm khoản tự nguyện)', value: formatMoney(stats?.totalCollected) },
           { title: 'Còn thiếu', value: formatMoney(stats?.totalOutstanding) },
           { title: 'Số hộ chưa đóng đủ', value: stats?.unpaidApartments ?? 0, suffix: `/ ${stats?.totalApartments ?? 0}` },
         ].map((item) => (

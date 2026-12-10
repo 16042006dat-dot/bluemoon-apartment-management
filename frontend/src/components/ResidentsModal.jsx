@@ -114,35 +114,34 @@ function ResidentsModal({ apartmentId, open, onClose, onChanged }) {
   ];
 
   return (
-    <>
-      <Modal
-        title={apartment ? `Nhân khẩu căn hộ ${apartment.apartmentCode}` : 'Nhân khẩu'}
-        open={open}
-        onCancel={onClose}
-        footer={<Button onClick={onClose}>Đóng</Button>}
-        width={860}
-      >
-        <Flex justify="space-between" align="center" wrap gap="small" style={{ marginBottom: 12 }}>
-          <Typography.Text>
-            Số nhân khẩu: <b>{apartment?.numberOfMembers ?? 0}</b>{' '}
-            <Typography.Text type="secondary">(không tính người tạm vắng)</Typography.Text>
-          </Typography.Text>
-          <Button type="primary" icon={<PlusOutlined />} disabled={!apartment} onClick={() => openForm(null)}>
-            Thêm nhân khẩu
-          </Button>
-        </Flex>
-        <Table
-          rowKey="id"
-          size="small"
-          columns={columns}
-          dataSource={apartment?.residents || []}
-          loading={loading}
-          pagination={false}
-          scroll={{ x: 700 }}
-          locale={{ emptyText: 'Căn hộ chưa có nhân khẩu' }}
-        />
-      </Modal>
+    <Modal
+      title={apartment ? `Nhân khẩu căn hộ ${apartment.apartmentCode}` : 'Nhân khẩu'}
+      open={open}
+      onCancel={onClose}
+      footer={<Button onClick={onClose}>Đóng</Button>}
+      width={860}
+    >
+      <Flex justify="space-between" align="center" wrap gap="small" style={{ marginBottom: 12 }}>
+        <Typography.Text>
+          Số nhân khẩu: <b>{apartment?.numberOfMembers ?? 0}</b>{' '}
+          <Typography.Text type="secondary">(không tính người tạm vắng)</Typography.Text>
+        </Typography.Text>
+        <Button type="primary" icon={<PlusOutlined />} disabled={!apartment} onClick={() => openForm(null)}>
+          Thêm nhân khẩu
+        </Button>
+      </Flex>
+      <Table
+        rowKey="id"
+        size="small"
+        columns={columns}
+        dataSource={apartment?.residents || []}
+        loading={loading}
+        pagination={false}
+        scroll={{ x: 700 }}
+        locale={{ emptyText: 'Căn hộ chưa có nhân khẩu' }}
+      />
 
+      {/* Đặt trong Modal danh sách để luôn nằm phía trên */}
       <Modal
         title={editing?.id ? 'Sửa nhân khẩu' : 'Thêm nhân khẩu'}
         open={editing !== null}
@@ -184,7 +183,7 @@ function ResidentsModal({ apartmentId, open, onClose, onChanged }) {
           </Flex>
         </Form>
       </Modal>
-    </>
+    </Modal>
   );
 }
 
