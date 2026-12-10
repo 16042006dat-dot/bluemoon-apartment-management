@@ -1,23 +1,46 @@
 import { Suspense, lazy, useState } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { App as AntApp, Button, ConfigProvider, Flex, Layout, Menu, Spin, Tag, Typography } from 'antd';
 import {
-  BarChartOutlined,
-  CalendarOutlined,
-  CarOutlined,
-  DashboardOutlined,
-  DollarOutlined,
-  FileTextOutlined,
-  HistoryOutlined,
-  HomeOutlined,
-  IdcardOutlined,
-  KeyOutlined,
-  LogoutOutlined,
-  TeamOutlined,
-} from '@ant-design/icons';
+  App as AntApp,
+  Avatar,
+  Badge,
+  Breadcrumb,
+  Button,
+  ConfigProvider,
+  Drawer,
+  Dropdown,
+  Flex,
+  Grid,
+  Layout,
+  Menu,
+  Popover,
+  Tag,
+  Typography,
+} from 'antd';
+import {
+  BarChart3,
+  Bell,
+  Building2,
+  CalendarRange,
+  Car,
+  ChevronDown,
+  History,
+  Home,
+  KeyRound,
+  LayoutDashboard,
+  LogOut,
+  Menu as MenuIcon,
+  ReceiptText,
+  ShieldCheck,
+  User as UserIcon,
+  Users as UsersIcon,
+} from 'lucide-react';
 import viVN from 'antd/locale/vi_VN';
 import dayjs from 'dayjs';
 import 'dayjs/locale/vi';
+import BlueMoonEmpty from './components/BlueMoonEmpty';
+import BlueMoonLoading from './components/BlueMoonLoading';
+import BlueMoonLogo from './components/BlueMoonLogo';
 import ChangePasswordModal from './components/ChangePasswordModal';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ROLES } from './utils/constants';
@@ -37,36 +60,71 @@ import Vehicles from './pages/Vehicles';
 
 dayjs.locale('vi');
 
-// Thư viện biểu đồ khá nặng nên chỉ tải khi mở trang Thống kê
 const Statistics = lazy(() => import('./pages/Statistics'));
 
 const { Header, Sider, Content } = Layout;
 
+const BLUEMOON_THEME = {
+  token: {
+    colorPrimary: '#1677FF',
+    colorSuccess: '#16A34A',
+    colorWarning: '#F59E0B',
+    colorError: '#EF4444',
+    colorInfo: '#1677FF',
+    colorTextBase: '#172B4D',
+    colorTextSecondary: '#8190A5',
+    colorBorder: '#E7EDF5',
+    colorBorderSecondary: '#EEF3F9',
+    colorBgLayout: '#F7F9FC',
+    borderRadius: 10,
+    fontFamily: "'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+  },
+};
+
+const navIcon = (Icon) => <Icon size={18} className="bm-nav-icon" strokeWidth={1.9} />;
+
 const FEE_MENU = [
-  { key: '/fee-types', icon: <DollarOutlined />, label: 'Loại phí' },
-  { key: '/fee-periods', icon: <CalendarOutlined />, label: 'Đợt thu' },
-  { key: '/statistics', icon: <BarChartOutlined />, label: 'Thống kê' },
+  { key: '/fee-types', icon: navIcon(ReceiptText), label: 'Loại phí' },
+  { key: '/fee-periods', icon: navIcon(CalendarRange), label: 'Đợt thu' },
+  { key: '/statistics', icon: navIcon(BarChart3), label: 'Thống kê' },
 ];
 
 /** Menu bên trái theo vai trò. */
 const MENUS = {
   ADMIN: [
-    { key: '/dashboard', icon: <DashboardOutlined />, label: 'Tổng quan' },
-    { key: '/apartments', icon: <HomeOutlined />, label: 'Căn hộ' },
-    { key: '/residents', icon: <IdcardOutlined />, label: 'Nhân khẩu' },
-    { key: '/vehicles', icon: <CarOutlined />, label: 'Xe gửi' },
+    { key: '/dashboard', icon: navIcon(LayoutDashboard), label: 'Tổng quan' },
+    { key: '/apartments', icon: navIcon(Building2), label: 'Căn hộ' },
+    { key: '/residents', icon: navIcon(UsersIcon), label: 'Nhân khẩu' },
+    { key: '/vehicles', icon: navIcon(Car), label: 'Xe gửi' },
     ...FEE_MENU,
-    { key: '/users', icon: <TeamOutlined />, label: 'Tài khoản' },
-    { key: '/activity-logs', icon: <HistoryOutlined />, label: 'Nhật ký' },
+    { key: '/users', icon: navIcon(ShieldCheck), label: 'Tài khoản' },
+    { key: '/activity-logs', icon: navIcon(History), label: 'Nhật ký' },
   ],
   ACCOUNTANT: FEE_MENU,
-  USER: [{ key: '/my-payments', icon: <FileTextOutlined />, label: 'Căn hộ của tôi' }],
+  USER: [{ key: '/my-payments', icon: navIcon(Home), label: 'Căn hộ của tôi' }],
 };
 
-/**
- * Bảo vệ trang: chưa đăng nhập -> chuyển sang /login;
- * đăng nhập rồi nhưng sai vai trò -> về trang chủ của vai trò đó.
- */
+const PAGE_META = {
+  '/dashboard': { title: 'Tổng quan', crumb: 'Tổng quan' },
+  '/apartments': { title: 'Quản lý căn hộ', crumb: 'Căn hộ' },
+  '/residents': { title: 'Quản lý nhân khẩu', crumb: 'Nhân khẩu' },
+  '/vehicles': { title: 'Phương tiện gửi xe', crumb: 'Xe gửi' },
+  '/fee-types': { title: 'Danh mục loại phí', crumb: 'Loại phí' },
+  '/fee-periods': { title: 'Quản lý đợt thu', crumb: 'Đợt thu' },
+  '/statistics': { title: 'Thống kê & Báo cáo', crumb: 'Thống kê' },
+  '/users': { title: 'Quản lý tài khoản', crumb: 'Tài khoản' },
+  '/activity-logs': { title: 'Nhật ký thao tác', crumb: 'Nhật ký' },
+  '/my-payments': { title: 'Căn hộ của tôi', crumb: 'Căn hộ của tôi' },
+};
+
+function resolvePageMeta(pathname) {
+  if (pathname.startsWith('/fee-periods/')) {
+    return { title: 'Chi tiết đợt thu & Hóa đơn', crumb: 'Chi tiết đợt thu', parent: { label: 'Đợt thu', path: '/fee-periods' } };
+  }
+  const match = Object.entries(PAGE_META).find(([key]) => pathname.startsWith(key));
+  return match ? match[1] : { title: 'BlueMoon', crumb: 'Trang chủ' };
+}
+
 function ProtectedRoute({ roles }) {
   const { isAuthenticated, user } = useAuth();
   const location = useLocation();
@@ -80,66 +138,239 @@ function ProtectedRoute({ roles }) {
   return <Outlet />;
 }
 
-/** Khung giao diện: menu bên trái + header (tên người dùng, đăng xuất) + nội dung trang. */
+/** Khung giao diện Luxury Moonlight: Sidebar Midnight Navy + Header trắng có Breadcrumb & Avatar. */
 function MainLayout() {
   const navigate = useNavigate();
   const location = useLocation();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.lg;
+
   const { user, logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
 
   const menuItems = MENUS[user?.role] || [];
   const selectedKey = menuItems.find((item) => location.pathname.startsWith(item.key))?.key;
+  const pageMeta = resolvePageMeta(location.pathname);
 
   const handleLogout = () => {
     logout();
     navigate('/login', { replace: true });
   };
 
+  const handleNavClick = ({ key }) => {
+    navigate(key);
+    if (isMobile) setDrawerOpen(false);
+  };
+
+  const displayName = user?.fullName || user?.username || 'User';
+  const initials = displayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(-2)
+    .map((p) => p[0]?.toUpperCase())
+    .join('');
+
+  const userMenuItems = [
+    {
+      key: 'profile',
+      disabled: true,
+      label: (
+        <Flex vertical style={{ padding: '4px 0' }}>
+          <Typography.Text strong style={{ color: '#172B4D' }}>
+            {displayName}
+          </Typography.Text>
+          <Typography.Text style={{ fontSize: 12, color: '#8190A5' }}>
+            @{user?.username} · {ROLES[user?.role]?.label}
+          </Typography.Text>
+        </Flex>
+      ),
+    },
+    { type: 'divider' },
+    {
+      key: 'password',
+      icon: <KeyRound size={15} />,
+      label: 'Đổi mật khẩu',
+      onClick: () => setPasswordOpen(true),
+    },
+    {
+      key: 'logout',
+      danger: true,
+      icon: <LogOut size={15} />,
+      label: 'Đăng xuất',
+      onClick: handleLogout,
+    },
+  ];
+
+  const notificationContent = (
+    <div style={{ width: 280 }}>
+      <Typography.Text strong style={{ display: 'block', marginBottom: 8 }}>
+        Thông báo hệ thống
+      </Typography.Text>
+      <Flex vertical gap={8}>
+        <div style={{ padding: '8px 10px', borderRadius: 10, background: '#F7F9FC', border: '1px solid #E7EDF5' }}>
+          <Typography.Text strong style={{ fontSize: 12.5, display: 'block' }}>
+            BlueMoon Smart Living
+          </Typography.Text>
+          <Typography.Text style={{ fontSize: 12, color: '#8190A5' }}>
+            Hệ thống đang hoạt động ổn định. Kiểm tra công nợ và nhật ký thao tác trong mục Tổng quan.
+          </Typography.Text>
+        </div>
+        {user?.role === 'ADMIN' && (
+          <Button type="link" size="small" style={{ padding: 0, alignSelf: 'flex-start' }} onClick={() => navigate('/activity-logs')}>
+            Xem nhật ký hoạt động →
+          </Button>
+        )}
+      </Flex>
+    </div>
+  );
+
+  const sidebarMenu = (
+    <>
+      <div className="bm-sider-brand" onClick={() => navigate(homePathFor(user))}>
+        <BlueMoonLogo variant="dark" collapsed={!isMobile && collapsed} size={34} />
+      </div>
+      <Menu
+        theme="dark"
+        mode="inline"
+        className="bm-sider-menu"
+        selectedKeys={selectedKey ? [selectedKey] : []}
+        items={menuItems}
+        onClick={handleNavClick}
+      />
+    </>
+  );
+
+  const breadcrumbItems = [
+    {
+      title: (
+        <span style={{ cursor: 'pointer' }} onClick={() => navigate(homePathFor(user))}>
+          BlueMoon
+        </span>
+      ),
+    },
+    ...(pageMeta.parent
+      ? [
+          {
+            title: (
+              <span style={{ cursor: 'pointer' }} onClick={() => navigate(pageMeta.parent.path)}>
+                {pageMeta.parent.label}
+              </span>
+            ),
+          },
+        ]
+      : []),
+    { title: pageMeta.crumb },
+  ];
+
   return (
     <Layout style={{ minHeight: '100vh' }}>
-      <Sider collapsible collapsed={collapsed} onCollapse={setCollapsed} breakpoint="lg">
-        <Typography.Title level={4} style={{ color: '#fff', textAlign: 'center', margin: '16px 0' }}>
-          {collapsed ? 'BM' : 'BlueMoon'}
-        </Typography.Title>
-        <Menu
-          theme="dark"
-          mode="inline"
-          selectedKeys={selectedKey ? [selectedKey] : []}
-          items={menuItems}
-          onClick={({ key }) => navigate(key)}
-        />
-      </Sider>
+      {!isMobile ? (
+        <Sider
+          className="bm-sider"
+          collapsible
+          collapsed={collapsed}
+          onCollapse={setCollapsed}
+          width={236}
+          collapsedWidth={76}
+        >
+          {sidebarMenu}
+        </Sider>
+      ) : (
+        <Drawer
+          placement="left"
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          width={248}
+          styles={{
+            body: { padding: 0, background: 'linear-gradient(180deg, #061A2F 0%, #09203C 100%)' },
+            header: { display: 'none' },
+          }}
+        >
+          {sidebarMenu}
+        </Drawer>
+      )}
+
       <Layout>
-        <Header style={{ background: '#fff', paddingInline: 24 }}>
-          <Flex justify="space-between" align="center" style={{ height: '100%' }}>
-            <Typography.Title level={4} style={{ margin: 0 }}>
-              Quản lý chung cư BlueMoon
-            </Typography.Title>
-            <Flex align="center" gap="small">
-              <Typography.Text strong>{user?.fullName || user?.username}</Typography.Text>
-              <Tag color={ROLES[user?.role]?.color}>{ROLES[user?.role]?.label}</Tag>
-              <Button icon={<KeyOutlined />} onClick={() => setPasswordOpen(true)}>
-                Đổi mật khẩu
-              </Button>
-              <Button icon={<LogoutOutlined />} onClick={handleLogout}>
-                Đăng xuất
-              </Button>
+        <Header className="bm-header">
+          <Flex align="center" gap={12}>
+            {isMobile && (
+              <Button
+                type="text"
+                aria-label="Mở menu"
+                icon={<MenuIcon size={20} />}
+                onClick={() => setDrawerOpen(true)}
+              />
+            )}
+            <Flex vertical style={{ lineHeight: 1.2 }}>
+              <Breadcrumb items={breadcrumbItems} style={{ fontSize: 12 }} />
+              <Typography.Title level={5} style={{ margin: '2px 0 0', color: '#061A2F', fontWeight: 700 }}>
+                {pageMeta.title}
+              </Typography.Title>
             </Flex>
           </Flex>
+
+          <Flex align="center" gap={12}>
+            <Popover content={notificationContent} trigger="click" placement="bottomRight">
+              <Button
+                type="text"
+                shape="circle"
+                aria-label="Thông báo"
+                icon={
+                  <Badge dot color="#1677FF" offset={[-2, 2]}>
+                    <Bell size={18} color="#526075" />
+                  </Badge>
+                }
+              />
+            </Popover>
+
+            <Dropdown menu={{ items: userMenuItems }} trigger={['click']} placement="bottomRight">
+              <div className="bm-header-user">
+                <Avatar
+                  size={34}
+                  style={{
+                    background: 'linear-gradient(135deg, #1677FF 0%, #0B2545 100%)',
+                    fontWeight: 600,
+                    fontSize: 13,
+                  }}
+                  icon={!initials ? <UserIcon size={16} /> : undefined}
+                >
+                  {initials}
+                </Avatar>
+                {!isMobile && (
+                  <Flex vertical style={{ lineHeight: 1.2 }}>
+                    <Typography.Text strong style={{ fontSize: 13.5, color: '#172B4D' }}>
+                      {displayName}
+                    </Typography.Text>
+                    <Tag
+                      color={ROLES[user?.role]?.color}
+                      style={{ margin: 0, fontSize: 10.5, lineHeight: '16px', width: 'fit-content' }}
+                    >
+                      {ROLES[user?.role]?.label}
+                    </Tag>
+                  </Flex>
+                )}
+                <ChevronDown size={15} color="#8190A5" />
+              </div>
+            </Dropdown>
+          </Flex>
         </Header>
-        <Content style={{ margin: 24 }}>
-          <Suspense fallback={<Spin />}>
-            <Outlet />
-          </Suspense>
+
+        <Content style={{ margin: isMobile ? 14 : 24 }}>
+          <div key={location.pathname} className="bm-page-enter">
+            <Suspense fallback={<BlueMoonLoading />}>
+              <Outlet />
+            </Suspense>
+          </div>
         </Content>
       </Layout>
+
       <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
     </Layout>
   );
 }
 
-/** Đường dẫn "/" và đường dẫn lạ: về trang chủ theo vai trò (hoặc /login). */
 function HomeRedirect() {
   const { isAuthenticated, user } = useAuth();
   return <Navigate to={isAuthenticated ? homePathFor(user) : '/login'} replace />;
@@ -147,7 +378,7 @@ function HomeRedirect() {
 
 function App() {
   return (
-    <ConfigProvider locale={viVN}>
+    <ConfigProvider locale={viVN} theme={BLUEMOON_THEME} renderEmpty={() => <BlueMoonEmpty />}>
       <AntApp>
         <AuthProvider>
           <BrowserRouter>

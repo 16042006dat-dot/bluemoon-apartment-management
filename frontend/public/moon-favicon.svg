@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#061A2F"/>
+      <stop offset="100%" stop-color="#0B2545"/>
+    </linearGradient>
+    <linearGradient id="moon" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#DCE8F5"/>
+      <stop offset="100%" stop-color="#57D6FF"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#bg)"/>
+  <ellipse cx="32" cy="34" rx="23" ry="9" fill="none" stroke="#57D6FF" stroke-opacity="0.55" stroke-width="1.8" transform="rotate(-22 32 34)"/>
+  <path d="M38.5 17.5A15 15 0 1 0 46.5 41.5A12 12 0 1 1 38.5 17.5Z" fill="url(#moon)"/>
+  <circle cx="49" cy="24" r="2.2" fill="#57D6FF"/>
+  <circle cx="19" cy="21" r="1.2" fill="#DCE8F5" fill-opacity="0.85"/>
+</svg>

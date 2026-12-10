@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
-import { App, Button, Card, Flex, Select, Table, Tag, Typography } from 'antd';
-import { ReloadOutlined } from '@ant-design/icons';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { App, Button, Card, Flex, Input, Select, Table, Tag, Typography } from 'antd';
+import { ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import axiosClient from '../api/axiosClient';
 import { formatDateTime } from '../utils/format';
 
@@ -30,6 +30,8 @@ function ActivityLogs() {
   const { message } = App.useApp();
   const [logs, setLogs] = useState([]);
   const [targetType, setTargetType] = useState(null);
+  const [actionFilter, setActionFilter] = useState(null);
+  const [keyword, setKeyword] = useState('');
   const [loading, setLoading] = useState(false);
 
   const loadLogs = useCallback(async () => {
@@ -47,6 +49,21 @@ function ActivityLogs() {
   useEffect(() => {
     loadLogs();
   }, [loadLogs]);
+
+  const filteredLogs = useMemo(() => {
+    const q = keyword.trim().toLowerCase();
+    return logs.filter((item) => {
+      if (actionFilter && item.action !== actionFilter) return false;
+      if (!q) return true;
+      return (
+        item.username?.toLowerCase().includes(q) ||
+        item.description?.toLowerCase().includes(q) ||
+        item.action?.toLowerCase().includes(q)
+      );
+    });
+  }, [logs, actionFilter, keyword]);
+
+  const actionOptions = Object.keys(ACTION_COLORS).map((key) => ({ value: key, label: key }));
 
   const columns = [
     { title: 'Thời gian', dataIndex: 'createdAt', width: 160, render: formatDateTime },
@@ -72,14 +89,30 @@ function ActivityLogs() {
         <Typography.Title level={4} style={{ margin: 0 }}>
           Nhật ký thao tác hệ thống (Audit Log)
         </Typography.Title>
-        <Flex gap="small">
+        <Flex gap="small" wrap>
+          <Input
+            allowClear
+            prefix={<SearchOutlined />}
+            placeholder="Tìm tài khoản, nội dung..."
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            style={{ width: 220 }}
+          />
           <Select
             allowClear
             placeholder="Tất cả phân hệ"
             options={TARGET_OPTIONS}
             value={targetType}
             onChange={setTargetType}
-            style={{ width: 200 }}
+            style={{ width: 170 }}
+          />
+          <Select
+            allowClear
+            placeholder="Tất cả hành động"
+            options={actionOptions}
+            value={actionFilter}
+            onChange={setActionFilter}
+            style={{ width: 170 }}
           />
           <Button icon={<ReloadOutlined />} onClick={loadLogs}>
             Tải lại
@@ -90,7 +123,7 @@ function ActivityLogs() {
       <Table
         rowKey="id"
         columns={columns}
-        dataSource={logs}
+        dataSource={filteredLogs}
         loading={loading}
         scroll={{ x: 800 }}
         pagination={{ pageSize: 15, showTotal: (total) => `Hiển thị ${total} nhật ký gần nhất` }}

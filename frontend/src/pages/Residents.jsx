@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   App,
+  Avatar,
   Button,
   Card,
   DatePicker,
@@ -216,7 +217,37 @@ function Residents() {
 
   const columns = [
     { title: 'Căn hộ', dataIndex: 'apartmentCode', width: 95 },
-    { title: 'Họ tên', dataIndex: 'fullName', width: 180 },
+    {
+      title: 'Họ tên',
+      dataIndex: 'fullName',
+      width: 210,
+      render: (name) => {
+        const initials = (name || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(-2)
+          .map((p) => p[0]?.toUpperCase())
+          .join('');
+        return (
+          <Flex align="center" gap={10}>
+            <Avatar
+              size={30}
+              style={{
+                background: 'linear-gradient(135deg, #1677FF 0%, #0B2545 100%)',
+                fontSize: 11.5,
+                fontWeight: 600,
+                flexShrink: 0,
+              }}
+            >
+              {initials}
+            </Avatar>
+            <Typography.Text strong style={{ color: '#172B4D' }}>
+              {name}
+            </Typography.Text>
+          </Flex>
+        );
+      },
+    },
     { title: 'Giới tính', dataIndex: 'gender', width: 85 },
     { title: 'Ngày sinh', dataIndex: 'dob', width: 110, render: formatDate },
     { title: 'CCCD/CMND', dataIndex: 'idCard', width: 135 },
