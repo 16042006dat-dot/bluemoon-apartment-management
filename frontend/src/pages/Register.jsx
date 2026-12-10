@@ -86,11 +86,14 @@ function Register() {
           ) : (
             <>
               <Flex vertical gap={4} style={{ marginBottom: 18 }}>
-                <BlueMoonLogo variant="light" size={34} />
-                <Typography.Title level={3} style={{ margin: '10px 0 0', color: '#061A2F' }}>
+                <BlueMoonLogo variant="light" width={220} />
+                <Typography.Title
+                  level={3}
+                  style={{ margin: '10px 0 0', color: '#061121', fontFamily: "'Playfair Display', Georgia, serif" }}
+                >
                   Đăng ký cư dân
                 </Typography.Title>
-                <Typography.Text style={{ color: '#8190A5', fontSize: 13 }}>
+                <Typography.Text style={{ color: '#5C677D', fontSize: 13 }}>
                   Xác thực email bằng mã OTP và liên kết căn hộ của bạn
                 </Typography.Text>
               </Flex>
@@ -174,7 +177,7 @@ function Register() {
         </div>
 
         <div className="bm-auth-hero">
-          <MoonOrbit3D size={195} interactive />
+          <MoonOrbit3D size={250} interactive />
           <Typography.Title level={2} className="bm-auth-hero-title">
             Cổng cư dân BlueMoon
           </Typography.Title>

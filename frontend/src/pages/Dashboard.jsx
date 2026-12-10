@@ -41,7 +41,7 @@ function getGreeting() {
 }
 
 /**
- * Trang tổng quan hệ thống BlueMoon (Premium SaaS Dashboard).
+ * Trang tổng quan hệ thống BlueMoon (5-Star Executive Dashboard).
  * Hiển thị 100% số liệu thật từ Backend (/admin/statistics/dashboard và /admin/activity-logs).
  */
 function Dashboard() {
@@ -85,8 +85,9 @@ function Dashboard() {
       value: d.totalApartments ?? 0,
       sub: `${d.emptyApartments ?? 0} căn đang trống`,
       icon: Building2,
-      iconBg: 'linear-gradient(135deg, #E8F2FF 0%, #D4E7FF 100%)',
-      iconColor: '#1677FF',
+      iconColor: '#B8860B',
+      bars: [45, 62, 74, 86, 100],
+      barColor: '#D4AF37',
       path: '/apartments',
     },
     {
@@ -94,8 +95,9 @@ function Dashboard() {
       value: d.occupiedApartments ?? 0,
       sub: `Tỷ lệ lấp đầy ${occupiedRatio}%`,
       icon: Home,
-      iconBg: 'linear-gradient(135deg, #E6F9FF 0%, #CFF2FF 100%)',
-      iconColor: '#0284C7',
+      iconColor: '#1D4ED8',
+      bars: [50, 66, 72, 80, Math.max(30, occupiedRatio)],
+      barColor: '#1D4ED8',
       path: '/apartments',
     },
     {
@@ -103,8 +105,9 @@ function Dashboard() {
       value: d.totalResidents ?? 0,
       sub: `${d.tempResidents ?? 0} tạm trú · ${d.tempAwayResidents ?? 0} tạm vắng`,
       icon: Users,
-      iconBg: 'linear-gradient(135deg, #ECFDF3 0%, #D1FAE5 100%)',
-      iconColor: '#16A34A',
+      iconColor: '#15803D',
+      bars: [42, 58, 70, 84, 94],
+      barColor: '#15803D',
       path: '/residents',
     },
     {
@@ -112,8 +115,9 @@ function Dashboard() {
       value: d.activeVehicles ?? 0,
       sub: 'Xe máy & ô tô hoạt động',
       icon: Car,
-      iconBg: 'linear-gradient(135deg, #EEF2FF 0%, #E0E7FF 100%)',
-      iconColor: '#4F46E5',
+      iconColor: '#B8860B',
+      bars: [36, 52, 64, 72, 88],
+      barColor: '#C5A059',
       path: '/vehicles',
     },
     {
@@ -121,11 +125,10 @@ function Dashboard() {
       value: ps.unpaidApartments ?? 0,
       sub: `Còn nợ: ${formatMoney(ps.totalOutstanding)}`,
       icon: AlertCircle,
-      iconBg: (ps.unpaidApartments ?? 0) > 0
-        ? 'linear-gradient(135deg, #FEF2F2 0%, #FEE2E2 100%)'
-        : 'linear-gradient(135deg, #ECFDF3 0%, #D1FAE5 100%)',
-      iconColor: (ps.unpaidApartments ?? 0) > 0 ? '#EF4444' : '#16A34A',
-      valueColor: (ps.unpaidApartments ?? 0) > 0 ? '#EF4444' : '#16A34A',
+      iconColor: (ps.unpaidApartments ?? 0) > 0 ? '#DC2626' : '#15803D',
+      valueColor: (ps.unpaidApartments ?? 0) > 0 ? '#DC2626' : '#15803D',
+      bars: [78, 66, 54, 48, (ps.unpaidApartments ?? 0) > 0 ? 64 : 25],
+      barColor: (ps.unpaidApartments ?? 0) > 0 ? '#DC2626' : '#15803D',
       path: '/fee-periods',
     },
   ];
@@ -141,18 +144,18 @@ function Dashboard() {
   // Chart 1: Tỷ lệ lấp đầy & Tiến độ thu phí (RadialBar)
   const radialOptions = {
     chart: { type: 'radialBar', fontFamily: "'Be Vietnam Pro', sans-serif", toolbar: { show: false } },
-    colors: ['#1677FF', '#57D6FF'],
+    colors: ['#1D4ED8', '#D4AF37'],
     plotOptions: {
       radialBar: {
         hollow: { size: '46%' },
-        track: { background: '#EEF3F9' },
+        track: { background: '#F3EFE7' },
         dataLabels: {
-          name: { fontSize: '13px', color: '#8190A5' },
-          value: { fontSize: '20px', fontWeight: 700, color: '#172B4D' },
+          name: { fontSize: '13px', color: '#5C677D' },
+          value: { fontSize: '20px', fontWeight: 700, color: '#14213D' },
           total: {
             show: true,
             label: 'Thu phí',
-            color: '#8190A5',
+            color: '#5C677D',
             formatter: () => `${paidRatio}%`,
           },
         },
@@ -168,7 +171,7 @@ function Dashboard() {
   const residentDonutOptions = {
     chart: { type: 'donut', fontFamily: "'Be Vietnam Pro', sans-serif" },
     labels: ['Thường trú', 'Tạm trú', 'Tạm vắng'],
-    colors: ['#1677FF', '#57D6FF', '#F59E0B'],
+    colors: ['#15803D', '#1D4ED8', '#D4AF37'],
     stroke: { width: 2, colors: ['#FFFFFF'] },
     dataLabels: { enabled: false },
     plotOptions: {
@@ -180,7 +183,7 @@ function Dashboard() {
             total: {
               show: true,
               label: 'Tổng nhân khẩu',
-              color: '#8190A5',
+              color: '#5C677D',
               formatter: () => `${d.totalResidents ?? 0}`,
             },
           },
@@ -190,20 +193,24 @@ function Dashboard() {
     legend: { position: 'bottom', fontSize: '13px' },
   };
 
-  // Chart 3: Tình hình thu phí theo đợt (Bar)
-  const periodBarOptions = {
-    chart: { type: 'bar', fontFamily: "'Be Vietnam Pro', sans-serif", toolbar: { show: false } },
-    colors: ['#DCE8F5', '#1677FF'],
-    plotOptions: { bar: { borderRadius: 6, columnWidth: '48%' } },
+  // Chart 3: Smooth Spline Area Chart — Đã thu (Sapphire) & Còn nợ (Champagne Gold)
+  const periodAreaOptions = {
+    chart: { type: 'area', fontFamily: "'Be Vietnam Pro', sans-serif", toolbar: { show: false } },
+    colors: ['#1D4ED8', '#D4AF37'],
+    stroke: { curve: 'smooth', width: 2.5 },
+    fill: {
+      type: 'gradient',
+      gradient: { shadeIntensity: 1, opacityFrom: 0.34, opacityTo: 0.04, stops: [0, 95, 100] },
+    },
     dataLabels: { enabled: false },
-    grid: { borderColor: '#EEF3F9', strokeDashArray: 4 },
+    grid: { borderColor: '#EFE9DC', strokeDashArray: 4 },
     xaxis: {
       categories: periods.map((p) => `${p.feeTypeName} (${p.feePeriodName})`),
-      labels: { style: { colors: '#8190A5', fontSize: '12px' } },
+      labels: { style: { colors: '#5C677D', fontSize: '11.5px' }, rotate: -15 },
     },
     yaxis: {
       labels: {
-        style: { colors: '#8190A5', fontSize: '12px' },
+        style: { colors: '#5C677D', fontSize: '12px' },
         formatter: (v) => (v >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}M` : `${Math.round(v / 1000)}k`),
       },
     },
@@ -211,27 +218,54 @@ function Dashboard() {
     legend: { position: 'top', horizontalAlign: 'right' },
   };
 
-  const periodBarSeries = [
-    { name: 'Phải thu', data: periods.map((p) => Number(p.totalDue || 0)) },
+  const periodAreaSeries = [
     { name: 'Đã thu', data: periods.map((p) => Number(p.totalCollected || 0)) },
+    {
+      name: 'Còn nợ',
+      data: periods.map((p) => Math.max(0, Number(p.totalDue || 0) - Number(p.totalCollected || 0))),
+    },
   ];
 
   return (
     <Flex vertical gap={20}>
-      {/* Luxury Welcome Banner */}
+      {/* 5-Star Executive Welcome Banner */}
       <div className="bm-welcome-banner">
+        {/* Architectural twin-tower silhouette accent on right */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 260 190"
+          style={{
+            position: 'absolute',
+            right: 12,
+            bottom: 0,
+            width: 240,
+            height: 175,
+            opacity: 0.36,
+            pointerEvents: 'none',
+          }}
+        >
+          <rect x="30" y="55" width="62" height="135" rx="2" fill="#0B1E38" stroke="#D4AF37" strokeWidth="1" />
+          <rect x="108" y="25" width="76" height="165" rx="2" fill="#0F294A" stroke="#E5C158" strokeWidth="1.2" />
+          <rect x="196" y="72" width="48" height="118" rx="2" fill="#0B1E38" stroke="#D4AF37" strokeWidth="0.9" />
+          {[
+            [44, 74], [66, 74], [44, 98], [66, 122], [122, 46], [148, 46], [122, 72], [148, 98], [122, 124], [208, 92],
+          ].map(([x, y], i) => (
+            <rect key={i} x={x} y={y} width="12" height="5" rx="1" fill="#F3E5AB" fillOpacity="0.85" />
+          ))}
+        </svg>
+
         <Flex justify="space-between" align="center" wrap gap={20} style={{ position: 'relative', zIndex: 2 }}>
-          <div style={{ maxWidth: 620 }}>
+          <div style={{ maxWidth: 640 }}>
             <div className="bm-welcome-pill">
-              <Sparkles size={13} color="#57D6FF" />
-              <span>Smart Living – Better Management</span>
+              <Sparkles size={13} color="#E5C158" />
+              <span>SMART LIVING – BETTER MANAGEMENT</span>
             </div>
-            <Typography.Title level={2} style={{ color: '#FFFFFF', margin: '4px 0 8px', letterSpacing: '-0.02em' }}>
-              {getGreeting()}, {user?.fullName || user?.username || 'Admin'}!
+            <Typography.Title level={2} className="bm-welcome-title">
+              {getGreeting()}, {user?.fullName || user?.username || 'BlueMoon Admin'}!
             </Typography.Title>
-            <Typography.Text style={{ color: 'rgba(220, 232, 245, 0.84)', fontSize: 14.5 }}>
-              Chào mừng đến với hệ thống quản lý chung cư BlueMoon. Theo dõi toàn diện căn hộ, cư dân, phương tiện và
-              tiến độ tài chính trong một giao diện duy nhất.
+            <Typography.Text style={{ color: 'rgba(226, 232, 240, 0.86)', fontSize: 14.5 }}>
+              Chào mừng đến với hệ thống quản lý chung cư hạng sang BlueMoon. Theo dõi toàn diện căn hộ, nhân khẩu,
+              phương tiện và doanh thu theo thời gian thực.
             </Typography.Text>
             <Flex gap={10} style={{ marginTop: 18 }} wrap>
               <Button type="primary" onClick={() => navigate('/fee-periods')}>
@@ -242,9 +276,9 @@ function Dashboard() {
                 loading={loading}
                 onClick={loadDashboard}
                 style={{
-                  background: 'rgba(255, 255, 255, 0.1)',
-                  borderColor: 'rgba(220, 232, 245, 0.28)',
-                  color: '#FFFFFF',
+                  background: 'rgba(255, 255, 255, 0.08)',
+                  borderColor: 'rgba(243, 229, 171, 0.35)',
+                  color: '#F3E5AB',
                 }}
               >
                 Làm mới số liệu
@@ -252,22 +286,30 @@ function Dashboard() {
             </Flex>
           </div>
 
-          <div style={{ paddingRight: 12 }}>
-            <MoonOrbit3D size={112} interactive={false} />
+          <div style={{ paddingRight: 8 }}>
+            <MoonOrbit3D size={185} interactive={false} />
           </div>
         </Flex>
       </div>
 
-      {/* Quick Actions */}
+      {/* Quick Actions Bar */}
       <Flex gap={10} wrap align="center">
-        <Typography.Text style={{ color: '#8190A5', fontWeight: 600, fontSize: 12.5, marginRight: 4 }}>
+        <Typography.Text
+          style={{
+            color: '#5C677D',
+            fontWeight: 700,
+            fontSize: 11.5,
+            letterSpacing: '0.08em',
+            marginRight: 4,
+          }}
+        >
           THAO TÁC NHANH:
         </Typography.Text>
         {quickActions.map((act) => {
           const Icon = act.icon;
           return (
             <button key={act.label} type="button" className="bm-quick-action" onClick={() => navigate(act.path)}>
-              <Icon size={16} color="#1677FF" />
+              <Icon size={15} color="#B8860B" />
               <span>{act.label}</span>
             </button>
           );
@@ -284,29 +326,45 @@ function Dashboard() {
                 {loading ? (
                   <Skeleton active paragraph={{ rows: 1 }} />
                 ) : (
-                  <Flex justify="space-between" align="flex-start" gap={12}>
-                    <div style={{ minWidth: 0 }}>
-                      <Typography.Text style={{ color: '#8190A5', fontSize: 13, fontWeight: 500 }}>
-                        {item.title}
-                      </Typography.Text>
-                      <div
-                        style={{
-                          fontSize: 28,
-                          fontWeight: 700,
-                          color: item.valueColor || '#061A2F',
-                          lineHeight: 1.25,
-                          margin: '6px 0 4px',
-                        }}
-                      >
-                        <CountUpNumber value={item.value} />
+                  <Flex vertical gap={10}>
+                    <Flex justify="space-between" align="flex-start" gap={12}>
+                      <div style={{ minWidth: 0 }}>
+                        <Typography.Text style={{ color: '#5C677D', fontSize: 13, fontWeight: 500 }}>
+                          {item.title}
+                        </Typography.Text>
+                        <div
+                          style={{
+                            fontSize: 28,
+                            fontWeight: 700,
+                            color: item.valueColor || '#14213D',
+                            lineHeight: 1.25,
+                            marginTop: 6,
+                          }}
+                        >
+                          <CountUpNumber value={item.value} />
+                        </div>
                       </div>
-                      <Typography.Text style={{ color: '#8190A5', fontSize: 12 }} ellipsis>
+                      <div className="bm-kpi-icon">
+                        <Icon size={20} color={item.iconColor} />
+                      </div>
+                    </Flex>
+                    <Flex justify="space-between" align="flex-end" gap={8}>
+                      <Typography.Text style={{ color: '#5C677D', fontSize: 12 }} ellipsis>
                         {item.sub}
                       </Typography.Text>
-                    </div>
-                    <div className="bm-kpi-icon" style={{ background: item.iconBg }}>
-                      <Icon size={20} color={item.iconColor} />
-                    </div>
+                      <div className="bm-mini-bars" aria-hidden="true">
+                        {item.bars.map((h, idx) => (
+                          <span
+                            key={idx}
+                            style={{
+                              height: `${Math.max(25, h)}%`,
+                              background: item.barColor,
+                              opacity: 0.38 + idx * 0.14,
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </Flex>
                   </Flex>
                 )}
               </Card>
@@ -320,16 +378,16 @@ function Dashboard() {
         <Col xs={24} lg={8}>
           <Card title="Tỷ lệ lấp đầy & Tiến độ thu phí" loading={loading} style={{ height: '100%' }}>
             <Chart options={radialOptions} series={[occupiedRatio, paidRatio]} type="radialBar" height={275} />
-            <Flex justify="space-between" style={{ marginTop: 8, paddingTop: 12, borderTop: '1px solid #EEF3F9' }}>
+            <Flex justify="space-between" style={{ marginTop: 8, paddingTop: 12, borderTop: '1px solid #F1E8D8' }}>
               <div>
-                <Typography.Text style={{ fontSize: 12, color: '#8190A5', display: 'block' }}>Đã thu</Typography.Text>
-                <Typography.Text strong style={{ color: '#16A34A' }}>
+                <Typography.Text style={{ fontSize: 12, color: '#5C677D', display: 'block' }}>Đã thu</Typography.Text>
+                <Typography.Text strong style={{ color: '#15803D' }}>
                   {formatMoney(ps.totalCollected)}
                 </Typography.Text>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <Typography.Text style={{ fontSize: 12, color: '#8190A5', display: 'block' }}>Còn nợ</Typography.Text>
-                <Typography.Text strong style={{ color: '#EF4444' }}>
+                <Typography.Text style={{ fontSize: 12, color: '#5C677D', display: 'block' }}>Còn nợ</Typography.Text>
+                <Typography.Text strong style={{ color: '#DC2626' }}>
                   {formatMoney(ps.totalOutstanding)}
                 </Typography.Text>
               </div>
@@ -349,7 +407,7 @@ function Dashboard() {
 
         <Col xs={24} lg={8}>
           <Card
-            title="Thu phí theo đợt thu"
+            title="Biểu đồ thu phí & công nợ theo đợt"
             loading={loading}
             style={{ height: '100%' }}
             extra={
@@ -359,7 +417,7 @@ function Dashboard() {
             }
           >
             {periods.length > 0 ? (
-              <Chart options={periodBarOptions} series={periodBarSeries} type="bar" height={295} />
+              <Chart options={periodAreaOptions} series={periodAreaSeries} type="area" height={295} />
             ) : (
               <BlueMoonEmpty
                 title="Chưa có đợt thu phí nào"

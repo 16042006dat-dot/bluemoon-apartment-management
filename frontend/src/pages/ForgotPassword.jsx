@@ -70,11 +70,14 @@ function ForgotPassword() {
       <div className="bm-auth-container">
         <div className="bm-glass-card">
           <Flex vertical gap={6} style={{ marginBottom: 20 }}>
-            <BlueMoonLogo variant="light" size={36} />
-            <Typography.Title level={3} style={{ margin: '12px 0 0', color: '#061A2F' }}>
+            <BlueMoonLogo variant="light" width={225} />
+            <Typography.Title
+              level={3}
+              style={{ margin: '12px 0 0', color: '#061121', fontFamily: "'Playfair Display', Georgia, serif" }}
+            >
               Quên mật khẩu
             </Typography.Title>
-            <Typography.Text style={{ color: '#8190A5', fontSize: 13.5 }}>
+            <Typography.Text style={{ color: '#5C677D', fontSize: 13.5 }}>
               Nhận mã OTP qua email để đặt lại mật khẩu an toàn
             </Typography.Text>
           </Flex>
@@ -151,7 +154,7 @@ function ForgotPassword() {
         </div>
 
         <div className="bm-auth-hero">
-          <MoonOrbit3D size={190} interactive />
+          <MoonOrbit3D size={250} interactive />
           <Typography.Title level={2} className="bm-auth-hero-title">
             Khôi phục truy cập
           </Typography.Title>

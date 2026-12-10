@@ -1,12 +1,14 @@
 /**
- * Phông nền kiến trúc chung cư cao cấp dưới bầu trời đêm ánh trăng BlueMoon.
- * Tối ưu hiệu năng bằng SVG + CSS gradient, sắc nét trên mọi màn hình (không có chữ/watermark).
+ * Phối cảnh kiến trúc chung cư hạng sang BlueMoon về đêm (5-Star Hospitality Edition):
+ * - Bầu trời Midnight Obsidian & Deep Royal Navy với sao vàng Champagne
+ * - Tháp đôi Penthouse mặt kính viền đồng xước (Brushed Brass) sáng đèn vàng ấm
+ * - Hồ nước vô cực phản chiếu ánh trăng bạc & ánh đèn vàng ở đường chân trời
  */
 function BlueMoonBackdrop() {
   const skyStars = [
-    [6, 12, 2], [14, 24, 1.5], [22, 9, 2.2], [31, 18, 1.4], [42, 8, 1.8],
-    [54, 15, 2], [63, 7, 1.5], [76, 11, 2.5], [88, 19, 1.6], [93, 9, 2],
-    [11, 42, 1.4], [27, 36, 1.8], [48, 29, 1.5], [68, 34, 2], [85, 40, 1.6],
+    [7, 11, 2], [16, 22, 1.5], [25, 8, 2.2], [35, 19, 1.4], [46, 9, 1.8],
+    [56, 16, 2], [67, 7, 1.6], [78, 12, 2.5], [89, 18, 1.7], [94, 9, 2],
+    [12, 39, 1.4], [29, 34, 1.8], [50, 28, 1.5], [70, 32, 2], [86, 38, 1.6],
   ];
 
   return (
@@ -20,22 +22,39 @@ function BlueMoonBackdrop() {
         zIndex: 1,
       }}
     >
-      {/* Moonlight atmospheric glow */}
+      {/* Champagne-gold & silver celestial glow behind the right hero */}
       <div
         style={{
           position: 'absolute',
           top: '-18%',
-          right: '-8%',
-          width: '62vw',
-          height: '62vw',
+          right: '-6%',
+          width: '60vw',
+          height: '60vw',
           maxWidth: 780,
           maxHeight: 780,
           borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(87, 214, 255, 0.2) 0%, rgba(22, 119, 255, 0.08) 45%, transparent 72%)',
+          background:
+            'radial-gradient(circle, rgba(212, 175, 55, 0.16) 0%, rgba(147, 197, 253, 0.12) 38%, transparent 72%)',
         }}
       />
 
-      {/* Twinkling starfield */}
+      {/* Subtle golden celestial arcs */}
+      <svg
+        viewBox="0 0 1440 800"
+        preserveAspectRatio="xMidYMid slice"
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0.35 }}
+      >
+        <path
+          d="M 520 -40 Q 980 220 1500 120"
+          fill="none"
+          stroke="#F3E5AB"
+          strokeWidth="0.9"
+          strokeDasharray="4 6"
+        />
+        <path d="M 640 -20 Q 1060 300 1480 260" fill="none" stroke="#D4AF37" strokeWidth="0.6" strokeOpacity="0.55" />
+      </svg>
+
+      {/* Twinkling golden starfield */}
       {skyStars.map(([left, top, size], i) => (
         <span
           key={i}
@@ -50,79 +69,100 @@ function BlueMoonBackdrop() {
         />
       ))}
 
-      {/* Luxury Apartment Towers Architectural Skyline */}
+      {/* Luxury Apartment Towers + Reflective Infinity Water Courtyard */}
       <svg
-        viewBox="0 0 1440 360"
+        viewBox="0 0 1440 400"
         preserveAspectRatio="xMidYMax slice"
         style={{
           position: 'absolute',
           bottom: 0,
           left: 0,
           width: '100%',
-          height: '42%',
-          minHeight: 220,
+          height: '46%',
+          minHeight: 240,
         }}
       >
         <defs>
-          <linearGradient id="bm-tower-back" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#0D2C52" stopOpacity="0.82" />
-            <stop offset="100%" stopColor="#041222" stopOpacity="0.98" />
+          <linearGradient id="bmTowerBack" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#102746" stopOpacity="0.82" />
+            <stop offset="100%" stopColor="#050F1E" stopOpacity="0.98" />
           </linearGradient>
-          <linearGradient id="bm-tower-front" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#123866" stopOpacity="0.92" />
-            <stop offset="100%" stopColor="#030E1C" stopOpacity="1" />
+          <linearGradient id="bmTowerFront" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#15325A" stopOpacity="0.95" />
+            <stop offset="100%" stopColor="#040C18" stopOpacity="1" />
           </linearGradient>
-          <linearGradient id="bm-mist" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#57D6FF" stopOpacity="0" />
-            <stop offset="65%" stopColor="#0B2545" stopOpacity="0.45" />
-            <stop offset="100%" stopColor="#041120" stopOpacity="0.95" />
+          <linearGradient id="bmWater" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#0B1E38" stopOpacity="0.92" />
+            <stop offset="100%" stopColor="#030912" stopOpacity="1" />
+          </linearGradient>
+          <linearGradient id="bmGoldRim" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#F3E5AB" stopOpacity="0.7" />
+            <stop offset="100%" stopColor="#D4AF37" stopOpacity="0.12" />
           </linearGradient>
         </defs>
 
-        {/* Distant skyline silhouette */}
+        {/* Distant luxury skyline */}
         <path
-          d="M0 360V240H70V190H130V235H190V155H265V220H320V175H395V250H470V195H545V245H640V165H720V230H805V130H890V215H960V150H1045V210H1120V110H1215V200H1285V160H1365V220H1440V360Z"
-          fill="url(#bm-tower-back)"
+          d="M0 325V230H80V188H145V228H215V160H290V215H360V178H430V242H520V192H610V235H700V162H780V220H860V125H945V208H1020V145H1105V198H1180V108H1275V195H1355V155H1440V325Z"
+          fill="url(#bmTowerBack)"
         />
 
-        {/* Foreground luxury high-rise towers */}
-        <rect x="780" y="120" width="95" height="240" rx="4" fill="url(#bm-tower-front)" />
-        <rect x="895" y="155" width="76" height="205" rx="4" fill="url(#bm-tower-front)" />
-        <rect x="995" y="88" width="112" height="272" rx="4" fill="url(#bm-tower-front)" />
-        <rect x="1130" y="135" width="90" height="225" rx="4" fill="url(#bm-tower-front)" />
-        <rect x="1240" y="175" width="84" height="185" rx="4" fill="url(#bm-tower-front)" />
-        <rect x="40" y="210" width="82" height="150" rx="4" fill="url(#bm-tower-front)" opacity="0.65" />
-        <rect x="140" y="240" width="74" height="120" rx="4" fill="url(#bm-tower-front)" opacity="0.55" />
+        {/* Foreground Penthouse Twin Towers */}
+        <rect x="820" y="108" width="98" height="217" rx="3" fill="url(#bmTowerFront)" />
+        <rect x="935" y="145" width="76" height="180" rx="3" fill="url(#bmTowerFront)" />
+        <rect x="1032" y="72" width="118" height="253" rx="3" fill="url(#bmTowerFront)" />
+        <rect x="1168" y="122" width="94" height="203" rx="3" fill="url(#bmTowerFront)" />
+        <rect x="1280" y="165" width="84" height="160" rx="3" fill="url(#bmTowerFront)" />
+        <rect x="35" y="205" width="86" height="120" rx="3" fill="url(#bmTowerFront)" opacity="0.55" />
 
-        {/* Subtle moonlight glass rim highlights */}
-        <line x1="996" y1="88" x2="996" y2="360" stroke="#57D6FF" strokeOpacity="0.35" strokeWidth="1.5" />
-        <line x1="781" y1="120" x2="781" y2="360" stroke="#DCE8F5" strokeOpacity="0.22" strokeWidth="1.2" />
-        <line x1="1131" y1="135" x2="1131" y2="360" stroke="#57D6FF" strokeOpacity="0.25" strokeWidth="1.2" />
+        {/* Brushed Champagne Gold architectural crown & vertical mullions */}
+        <line x1="1032" y1="72" x2="1150" y2="72" stroke="#E5C158" strokeWidth="2" />
+        <line x1="1033" y1="72" x2="1033" y2="325" stroke="url(#bmGoldRim)" strokeWidth="1.5" />
+        <line x1="820" y1="108" x2="918" y2="108" stroke="#D4AF37" strokeWidth="1.6" />
+        <line x1="821" y1="108" x2="821" y2="325" stroke="url(#bmGoldRim)" strokeWidth="1.3" />
+        <line x1="1168" y1="122" x2="1262" y2="122" stroke="#D4AF37" strokeWidth="1.4" />
 
-        {/* Warm golden illuminated apartment windows */}
+        {/* Warm champagne & amber apartment lights */}
         {[
-          [800, 142], [824, 142], [848, 164], [800, 186], [824, 208], [848, 230], [800, 252],
-          [912, 178], [936, 200], [912, 222], [936, 244],
-          [1015, 112], [1042, 112], [1072, 112], [1015, 138], [1072, 138],
-          [1042, 164], [1015, 190], [1042, 190], [1072, 216], [1015, 242], [1072, 268],
-          [1150, 158], [1180, 158], [1150, 186], [1180, 214], [1150, 242],
-          [1260, 198], [1288, 224], [1260, 250],
-          [60, 234], [86, 258], [160, 264],
+          [840, 130], [866, 130], [890, 152], [840, 174], [866, 196], [890, 218], [840, 240],
+          [952, 166], [978, 188], [952, 210], [978, 232],
+          [1052, 96], [1082, 96], [1114, 96], [1052, 122], [1114, 122], [1082, 148],
+          [1052, 174], [1082, 174], [1114, 200], [1052, 226], [1114, 252], [1082, 278],
+          [1188, 146], [1220, 146], [1188, 174], [1220, 202], [1188, 230],
+          [1300, 188], [1328, 214], [1300, 240],
         ].map(([x, y], idx) => (
           <rect
             key={idx}
             x={x}
             y={y}
-            width="14"
-            height="7"
+            width="15"
+            height="6.5"
             rx="1.5"
-            fill={idx % 3 === 0 ? '#FDE68A' : '#F59E0B'}
-            fillOpacity={idx % 2 === 0 ? '0.78' : '0.48'}
+            fill={idx % 3 === 0 ? '#F3E5AB' : '#D4AF37'}
+            fillOpacity={idx % 2 === 0 ? '0.82' : '0.52'}
           />
         ))}
 
-        {/* Soft horizon mist */}
-        <rect x="0" y="210" width="1440" height="150" fill="url(#bm-mist)" />
+        {/* Calm Reflective Infinity Water Courtyard */}
+        <rect x="0" y="325" width="1440" height="75" fill="url(#bmWater)" />
+        <line x1="0" y1="325" x2="1440" y2="325" stroke="#D4AF37" strokeOpacity="0.35" strokeWidth="1" />
+
+        {/* Soft moonlight & golden reflections on the water */}
+        {[
+          [845, 340, 62], [1048, 338, 88], [1062, 352, 64], [1075, 366, 44],
+          [1190, 344, 58], [1202, 358, 36], [956, 348, 42], [1302, 346, 46],
+        ].map(([x, y, w], idx) => (
+          <rect
+            key={idx}
+            x={x}
+            y={y}
+            width={w}
+            height="2.5"
+            rx="1.5"
+            fill={idx % 2 === 0 ? '#F3E5AB' : '#93C5FD'}
+            fillOpacity="0.28"
+          />
+        ))}
       </svg>
     </div>
   );

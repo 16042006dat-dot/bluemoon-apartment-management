@@ -52,12 +52,19 @@ function Login() {
       <div className="bm-auth-container">
         <div className="bm-glass-card">
           <Flex vertical gap={6} style={{ marginBottom: 24 }}>
-            <BlueMoonLogo variant="light" size={38} />
-            <Typography.Title level={3} style={{ margin: '14px 0 0', color: '#061A2F', letterSpacing: '-0.02em' }}>
+            <BlueMoonLogo variant="light" width={235} />
+            <Typography.Title
+              level={3}
+              style={{
+                margin: '14px 0 0',
+                color: '#061121',
+                fontFamily: "'Playfair Display', Georgia, serif",
+              }}
+            >
               Welcome to BlueMoon
             </Typography.Title>
-            <Typography.Text style={{ color: '#8190A5', fontSize: 13.5 }}>
-              Hệ thống quản lý chung cư thông minh
+            <Typography.Text style={{ color: '#5C677D', fontSize: 13.5 }}>
+              Hệ thống quản lý chung cư cao cấp thông minh
             </Typography.Text>
           </Flex>
 
@@ -125,7 +132,7 @@ function Login() {
         </div>
 
         <div className="bm-auth-hero">
-          <MoonOrbit3D size={210} interactive />
+          <MoonOrbit3D size={260} interactive />
           <Typography.Title level={2} className="bm-auth-hero-title">
             BlueMoon Residence
           </Typography.Title>

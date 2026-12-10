@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Card, Descriptions, Flex, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Flex, Skeleton, Table, Tag, Typography } from 'antd';
 import { PrinterOutlined } from '@ant-design/icons';
+import { Sparkles } from 'lucide-react';
 import axiosClient from '../api/axiosClient';
+import MoonOrbit3D from '../components/MoonOrbit3D';
 import ReceiptModal from '../components/ReceiptModal';
 import { formatMoney } from '../utils/format';
 import { BILL_STATUS, RESIDENT_STATUS, VEHICLE_TYPES, renderTag } from '../utils/constants';
@@ -62,24 +64,51 @@ function MyPayments() {
   }
 
   return (
-    <Flex vertical gap="middle">
-      <Card loading={loading}>
-        <Typography.Title level={4} style={{ marginTop: 0 }}>
-          Căn hộ của tôi
-        </Typography.Title>
-        {apartment && (
-          <Descriptions column={{ xs: 1, sm: 2, lg: 4 }}>
-            <Descriptions.Item label="Mã căn hộ">{apartment.apartmentCode}</Descriptions.Item>
-            <Descriptions.Item label="Tầng">{apartment.floor}</Descriptions.Item>
-            <Descriptions.Item label="Diện tích">{apartment.area} m²</Descriptions.Item>
-            <Descriptions.Item label="Còn phải đóng">
-              <Typography.Text type={unpaidTotal > 0 ? 'danger' : 'success'} strong>
-                {formatMoney(unpaidTotal)}
-              </Typography.Text>
-            </Descriptions.Item>
-          </Descriptions>
+    <Flex vertical gap={20}>
+      <div className="bm-welcome-banner">
+        {loading ? (
+          <Skeleton active paragraph={{ rows: 2 }} />
+        ) : (
+          <Flex justify="space-between" align="center" wrap gap={20} style={{ position: 'relative', zIndex: 2 }}>
+            <div>
+              <div className="bm-welcome-pill">
+                <Sparkles size={13} color="#E5C158" />
+                <span>BLUEMOON RESIDENCE · VIP SUITE</span>
+              </div>
+              <Typography.Title level={2} className="bm-welcome-title">
+                Căn hộ {apartment?.apartmentCode || '—'}
+              </Typography.Title>
+              <Flex gap={28} wrap style={{ marginTop: 12 }}>
+                <div>
+                  <Typography.Text style={{ color: 'rgba(226, 232, 240, 0.72)', fontSize: 12, display: 'block' }}>
+                    Tầng
+                  </Typography.Text>
+                  <Typography.Text strong style={{ color: '#FFFFFF', fontSize: 16 }}>
+                    Tầng {apartment?.floor ?? '—'}
+                  </Typography.Text>
+                </div>
+                <div>
+                  <Typography.Text style={{ color: 'rgba(226, 232, 240, 0.72)', fontSize: 12, display: 'block' }}>
+                    Diện tích
+                  </Typography.Text>
+                  <Typography.Text strong style={{ color: '#FFFFFF', fontSize: 16 }}>
+                    {apartment?.area ?? '—'} m²
+                  </Typography.Text>
+                </div>
+                <div>
+                  <Typography.Text style={{ color: 'rgba(226, 232, 240, 0.72)', fontSize: 12, display: 'block' }}>
+                    Còn phải đóng
+                  </Typography.Text>
+                  <Typography.Text strong style={{ color: unpaidTotal > 0 ? '#FCA5A5' : '#86EFAC', fontSize: 16 }}>
+                    {formatMoney(unpaidTotal)}
+                  </Typography.Text>
+                </div>
+              </Flex>
+            </div>
+            <MoonOrbit3D size={150} interactive={false} />
+          </Flex>
         )}
-      </Card>
+      </div>
       <Card title={`Nhân khẩu (${apartment?.numberOfMembers ?? 0})`}>
         <Table
           rowKey="id"

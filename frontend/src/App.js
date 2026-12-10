@@ -14,7 +14,6 @@ import {
   Layout,
   Menu,
   Popover,
-  Tag,
   Typography,
 } from 'antd';
 import {
@@ -66,16 +65,16 @@ const { Header, Sider, Content } = Layout;
 
 const BLUEMOON_THEME = {
   token: {
-    colorPrimary: '#1677FF',
-    colorSuccess: '#16A34A',
-    colorWarning: '#F59E0B',
-    colorError: '#EF4444',
-    colorInfo: '#1677FF',
-    colorTextBase: '#172B4D',
-    colorTextSecondary: '#8190A5',
-    colorBorder: '#E7EDF5',
-    colorBorderSecondary: '#EEF3F9',
-    colorBgLayout: '#F7F9FC',
+    colorPrimary: '#1D4ED8',
+    colorSuccess: '#15803D',
+    colorWarning: '#D97706',
+    colorError: '#DC2626',
+    colorInfo: '#1D4ED8',
+    colorTextBase: '#14213D',
+    colorTextSecondary: '#5C677D',
+    colorBorder: '#E6D5B8',
+    colorBorderSecondary: '#F1E8D8',
+    colorBgLayout: '#FAF8F5',
     borderRadius: 10,
     fontFamily: "'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
   },
@@ -229,7 +228,7 @@ function MainLayout() {
   const sidebarMenu = (
     <>
       <div className="bm-sider-brand" onClick={() => navigate(homePathFor(user))}>
-        <BlueMoonLogo variant="dark" collapsed={!isMobile && collapsed} size={34} />
+        <BlueMoonLogo variant="dark" collapsed={!isMobile && collapsed} width={204} />
       </div>
       <Menu
         theme="dark"
@@ -265,14 +264,14 @@ function MainLayout() {
   ];
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
+    <Layout className="bm-app-layout">
       {!isMobile ? (
         <Sider
           className="bm-sider"
           collapsible
           collapsed={collapsed}
           onCollapse={setCollapsed}
-          width={236}
+          width={244}
           collapsedWidth={76}
         >
           {sidebarMenu}
@@ -282,9 +281,9 @@ function MainLayout() {
           placement="left"
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
-          width={248}
+          width={252}
           styles={{
-            body: { padding: 0, background: 'linear-gradient(180deg, #061A2F 0%, #09203C 100%)' },
+            body: { padding: 0, background: 'linear-gradient(180deg, #061121 0%, #0B1E38 100%)' },
             header: { display: 'none' },
           }}
         >
@@ -305,7 +304,7 @@ function MainLayout() {
             )}
             <Flex vertical style={{ lineHeight: 1.2 }}>
               <Breadcrumb items={breadcrumbItems} style={{ fontSize: 12 }} />
-              <Typography.Title level={5} style={{ margin: '2px 0 0', color: '#061A2F', fontWeight: 700 }}>
+              <Typography.Title level={5} style={{ margin: '2px 0 0', color: '#14213D', fontWeight: 700 }}>
                 {pageMeta.title}
               </Typography.Title>
             </Flex>
@@ -318,8 +317,8 @@ function MainLayout() {
                 shape="circle"
                 aria-label="Thông báo"
                 icon={
-                  <Badge dot color="#1677FF" offset={[-2, 2]}>
-                    <Bell size={18} color="#526075" />
+                  <Badge dot color="#D4AF37" offset={[-2, 2]}>
+                    <Bell size={18} color="#5C677D" />
                   </Badge>
                 }
               />
@@ -328,10 +327,12 @@ function MainLayout() {
             <Dropdown menu={{ items: userMenuItems }} trigger={['click']} placement="bottomRight">
               <div className="bm-header-user">
                 <Avatar
-                  size={34}
+                  size={36}
                   style={{
-                    background: 'linear-gradient(135deg, #1677FF 0%, #0B2545 100%)',
-                    fontWeight: 600,
+                    background: 'linear-gradient(135deg, #0B1E38 0%, #14213D 100%)',
+                    border: '2px solid #D4AF37',
+                    color: '#F3E5AB',
+                    fontWeight: 700,
                     fontSize: 13,
                   }}
                   icon={!initials ? <UserIcon size={16} /> : undefined}
@@ -340,18 +341,16 @@ function MainLayout() {
                 </Avatar>
                 {!isMobile && (
                   <Flex vertical style={{ lineHeight: 1.2 }}>
-                    <Typography.Text strong style={{ fontSize: 13.5, color: '#172B4D' }}>
+                    <Typography.Text strong style={{ fontSize: 13.5, color: '#14213D' }}>
                       {displayName}
                     </Typography.Text>
-                    <Tag
-                      color={ROLES[user?.role]?.color}
-                      style={{ margin: 0, fontSize: 10.5, lineHeight: '16px', width: 'fit-content' }}
-                    >
+                    <Typography.Text style={{ fontSize: 11.5, color: '#8A6212', fontWeight: 500 }}>
                       {ROLES[user?.role]?.label}
-                    </Tag>
+                      {user?.role === 'ADMIN' ? ' · General Manager' : ''}
+                    </Typography.Text>
                   </Flex>
                 )}
-                <ChevronDown size={15} color="#8190A5" />
+                <ChevronDown size={15} color="#8A6212" />
               </div>
             </Dropdown>
           </Flex>
