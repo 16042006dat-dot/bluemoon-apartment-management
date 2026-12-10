@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Alert, Card, Descriptions, Flex, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Descriptions, Flex, Table, Tag, Typography } from 'antd';
+import { PrinterOutlined } from '@ant-design/icons';
 import axiosClient from '../api/axiosClient';
+import ReceiptModal from '../components/ReceiptModal';
 import { formatMoney } from '../utils/format';
 import { BILL_STATUS, RESIDENT_STATUS, VEHICLE_TYPES, renderTag } from '../utils/constants';
 
@@ -9,6 +11,7 @@ function MyPayments() {
   const [apartment, setApartment] = useState(null);
   const [bills, setBills] = useState([]);
   const [vehicles, setVehicles] = useState([]);
+  const [receiptRecord, setReceiptRecord] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -41,6 +44,17 @@ function MyPayments() {
     { title: 'Đã nộp', dataIndex: 'amountPaid', align: 'right', render: formatMoney },
     { title: 'Còn thiếu', dataIndex: 'remaining', align: 'right', render: formatMoney },
     { title: 'Trạng thái', dataIndex: 'status', render: renderTag(BILL_STATUS) },
+    {
+      title: 'Biên lai',
+      key: 'receipt',
+      width: 120,
+      render: (_, bill) =>
+        Number(bill.amountPaid) > 0 && (
+          <Button size="small" icon={<PrinterOutlined />} onClick={() => setReceiptRecord(bill)}>
+            In biên lai
+          </Button>
+        ),
+    },
   ];
 
   if (error) {
@@ -109,6 +123,7 @@ function MyPayments() {
       <Card title="Hóa đơn">
         <Table rowKey="id" columns={columns} dataSource={bills} loading={loading} pagination={{ pageSize: 10 }} />
       </Card>
+      <ReceiptModal bill={receiptRecord} onClose={() => setReceiptRecord(null)} />
     </Flex>
   );
 }

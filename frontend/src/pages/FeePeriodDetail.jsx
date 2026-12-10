@@ -16,9 +16,17 @@ import {
   Table,
   Typography,
 } from 'antd';
-import { ArrowLeftOutlined, DollarOutlined, HistoryOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import {
+  ArrowLeftOutlined,
+  DollarOutlined,
+  HistoryOutlined,
+  PlusOutlined,
+  PrinterOutlined,
+  ReloadOutlined,
+} from '@ant-design/icons';
 import dayjs from 'dayjs';
 import axiosClient from '../api/axiosClient';
+import ReceiptModal from '../components/ReceiptModal';
 import { formatDate, formatMoney, moneyInputProps } from '../utils/format';
 import { BILL_STATUS, PERIOD_STATUS, renderTag, toOptions } from '../utils/constants';
 
@@ -36,6 +44,7 @@ function FeePeriodDetail() {
   const [loading, setLoading] = useState(false);
   const [paying, setPaying] = useState(null); // hóa đơn đang thu tiền
   const [history, setHistory] = useState(null); // hóa đơn + lịch sử đang xem
+  const [receiptBill, setReceiptBill] = useState(null); // hóa đơn đang in biên lai
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -133,9 +142,14 @@ function FeePeriodDetail() {
             </Button>
           )}
           {Number(bill.amountPaid) > 0 && (
-            <Button size="small" icon={<HistoryOutlined />} onClick={() => openHistory(bill)}>
-              Lịch sử
-            </Button>
+            <>
+              <Button size="small" icon={<HistoryOutlined />} onClick={() => openHistory(bill)}>
+                Lịch sử
+              </Button>
+              <Button size="small" icon={<PrinterOutlined />} onClick={() => setReceiptBill(bill)}>
+                In biên lai
+              </Button>
+            </>
           )}
         </Space>
       ),
@@ -158,7 +172,8 @@ function FeePeriodDetail() {
               <Button icon={<PlusOutlined />} onClick={generateMissing}>
                 Tạo hóa đơn còn thiếu
               </Button>
-            </Flex>
+              <ReceiptModal bill={receiptBill} onClose={() => setReceiptBill(null)} />
+    </Flex>
             <Descriptions column={{ xs: 1, sm: 2, lg: 3 }} size="small">
               <Descriptions.Item label="Thời gian">
                 {formatDate(period.startDate)} - {formatDate(period.endDate)}
@@ -194,7 +209,8 @@ function FeePeriodDetail() {
           <Button icon={<ReloadOutlined />} onClick={load}>
             Tải lại
           </Button>
-        </Flex>
+          <ReceiptModal bill={receiptBill} onClose={() => setReceiptBill(null)} />
+    </Flex>
         <Table
           rowKey="id"
           columns={columns}
@@ -261,6 +277,7 @@ function FeePeriodDetail() {
           ]}
         />
       </Modal>
+      <ReceiptModal bill={receiptBill} onClose={() => setReceiptBill(null)} />
     </Flex>
   );
 }
