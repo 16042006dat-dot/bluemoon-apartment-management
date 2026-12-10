@@ -41,7 +41,7 @@ class ExcelExportUtilTest {
         payment.setCollector(collector);
 
         ContributionStatistics stats = new ContributionStatistics(50, 2, 1, 1, 1, new BigDecimal("800000"),
-                new BigDecimal("500000"), new BigDecimal("300000"), 50, List.of(), List.of());
+                new BigDecimal("500000"), new BigDecimal("500000"), BigDecimal.ZERO, new BigDecimal("300000"), 50, List.of(), List.of());
         byte[] bytes = ExcelExportUtil.exportReport("Đợt thu: Tháng 12/2026", stats, List.of(paid, unpaid), List.of(payment));
 
         try (Workbook wb = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {

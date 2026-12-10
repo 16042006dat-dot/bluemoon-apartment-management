@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { App, Button, Card, Col, Empty, Flex, Row, Select, Statistic, Table, Typography } from 'antd';
 import { FileExcelOutlined, ReloadOutlined } from '@ant-design/icons';
 import Chart from 'react-apexcharts';
@@ -9,6 +9,8 @@ import { BILL_STATUS, renderTag } from '../utils/constants';
 /** Cặp màu đã kiểm tra dễ phân biệt với người mù màu: xanh = đã thu, cam = còn thiếu. */
 const COLORS = ['#257de0', '#f47230'];
 const MAX_PERIODS = 8;
+/** Lựa chọn "Tất cả" của 2 ô lọc. */
+const ALL = 'ALL';
 
 const shortMoney = (value) => {
   const number = Number(value || 0);
@@ -23,20 +25,29 @@ function Statistics() {
 
   const [stats, setStats] = useState(null);
   const [periods, setPeriods] = useState([]);
-  const [periodId, setPeriodId] = useState(undefined);
+  const [month, setMonth] = useState(ALL); // "YYYY-MM"
+  const [feeTypeId, setFeeTypeId] = useState(ALL);
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
+
+  const params = useMemo(
+    () => ({
+      month: month === ALL ? undefined : month,
+      feeTypeId: feeTypeId === ALL ? undefined : feeTypeId,
+    }),
+    [month, feeTypeId]
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setStats(await axiosClient.get('/admin/statistics/contributions', { params: { feePeriodId: periodId } }));
+      setStats(await axiosClient.get('/admin/statistics/contributions', { params }));
     } catch (err) {
       message.error(err.message);
     } finally {
       setLoading(false);
     }
-  }, [periodId, message]);
+  }, [params, message]);
 
   useEffect(() => {
     load();
@@ -49,18 +60,19 @@ function Statistics() {
       .catch((err) => message.error(err.message));
   }, [message]);
 
-  /** Tải file Excel báo cáo thu phí (theo đợt đang chọn hoặc tất cả). */
+  /** Tải file Excel báo cáo thu phí (theo tháng, loại phí đang chọn). */
   const handleExport = async () => {
     setExporting(true);
     try {
       const blob = await axiosClient.get('/admin/statistics/export', {
-        params: { feePeriodId: periodId },
+        params,
         responseType: 'blob',
       });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = periodId ? `bao-cao-thu-phi-dot-${periodId}.xlsx` : 'bao-cao-thu-phi-tat-ca.xlsx';
+      const scope = [params.month && `thang-${params.month}`, params.feeTypeId && `loai-${params.feeTypeId}`].filter(Boolean);
+      link.download = `bao-cao-thu-phi-${scope.join('-') || 'tat-ca'}.xlsx`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -71,6 +83,21 @@ function Statistics() {
       setExporting(false);
     }
   };
+
+  // Tháng của đợt thu = tháng bắt đầu; danh sách đợt thu đã xếp mới nhất trước
+  const monthOptions = [
+    { value: ALL, label: 'Tất cả các tháng' },
+    ...[...new Set(periods.map((p) => p.startDate.slice(0, 7)))].map((value) => ({
+      value,
+      label: `Tháng ${value.slice(5)}/${value.slice(0, 4)}`,
+    })),
+  ];
+  const feeTypeOptions = [
+    { value: ALL, label: 'Tất cả loại phí' },
+    ...[...new Map(periods.map((p) => [p.feeTypeId, p.feeTypeName]))]
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'vi')),
+  ];
 
   // Backend trả đợt mới nhất trước; biểu đồ vẽ từ cũ đến mới
   const chartPeriods = (stats?.periods || []).slice(0, MAX_PERIODS).reverse();
@@ -124,14 +151,18 @@ function Statistics() {
           </Typography.Title>
           <Flex gap="small" wrap>
             <Select
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              placeholder="Tất cả đợt thu"
-              options={periods.map((p) => ({ value: p.id, label: `${p.feeTypeName} - ${p.name}` }))}
-              value={periodId}
-              onChange={setPeriodId}
-              style={{ width: 280 }}
+              aria-label="Tháng"
+              options={monthOptions}
+              value={month}
+              onChange={setMonth}
+              style={{ width: 170 }}
+            />
+            <Select
+              aria-label="Loại phí"
+              options={feeTypeOptions}
+              value={feeTypeId}
+              onChange={setFeeTypeId}
+              style={{ width: 190 }}
             />
             <Button icon={<ReloadOutlined />} onClick={load}>
               Tải lại
@@ -146,11 +177,12 @@ function Statistics() {
       <Row gutter={[16, 16]}>
         {[
           { title: 'Tổng phải thu', value: formatMoney(stats?.totalDue) },
-          { title: 'Đã thu (gồm khoản tự nguyện)', value: formatMoney(stats?.totalCollected) },
+          { title: 'Đã nộp', value: formatMoney(stats?.requiredCollected) },
           { title: 'Còn thiếu', value: formatMoney(stats?.totalOutstanding) },
+          { title: 'Tự nguyện', value: formatMoney(stats?.voluntaryCollected) },
           { title: 'Số hộ chưa đóng đủ', value: stats?.unpaidApartments ?? 0, suffix: `/ ${stats?.totalApartments ?? 0}` },
         ].map((item) => (
-          <Col key={item.title} xs={24} sm={12} xl={6}>
+          <Col key={item.title} xs={24} sm={12} lg={8} xl={{ flex: 1 }}>
             <Card>
               <Statistic {...item} />
             </Card>

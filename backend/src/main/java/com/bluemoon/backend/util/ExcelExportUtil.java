@@ -57,8 +57,10 @@ public final class ExcelExportUtil {
         r = line(sheet, r, s, "Hóa đơn chưa đóng đủ", stats.unpaidBills(), null);
         r = line(sheet, r, s, "Số căn hộ còn nợ", stats.unpaidApartments(), null);
         r = line(sheet, r, s, "Tổng phải thu (VNĐ)", stats.totalDue(), s.money);
-        r = line(sheet, r, s, "Tổng đã thu, gồm tự nguyện (VNĐ)", stats.totalCollected(), s.money);
-        line(sheet, r, s, "Tổng còn nợ (VNĐ)", stats.totalOutstanding(), s.money);
+        r = line(sheet, r, s, "Đã nộp, bắt buộc và gửi xe (VNĐ)", stats.requiredCollected(), s.money);
+        r = line(sheet, r, s, "Tổng còn nợ (VNĐ)", stats.totalOutstanding(), s.money);
+        r = line(sheet, r, s, "Đóng góp tự nguyện (VNĐ)", stats.voluntaryCollected(), s.money);
+        line(sheet, r, s, "Tổng đã thu (VNĐ)", stats.totalCollected(), s.money);
         sheet.setColumnWidth(0, 34 * 256);
         sheet.setColumnWidth(1, 22 * 256);
     }

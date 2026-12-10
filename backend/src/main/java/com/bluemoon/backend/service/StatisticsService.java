@@ -1,19 +1,25 @@
 package com.bluemoon.backend.service;
 
 import com.bluemoon.backend.dto.statistics.ContributionStatistics;
+import com.bluemoon.backend.dto.statistics.StatisticsFilter;
 import com.bluemoon.backend.entity.Bill;
 import com.bluemoon.backend.entity.FeePeriod;
+import com.bluemoon.backend.entity.FeeType;
+import com.bluemoon.backend.entity.Payment;
 import com.bluemoon.backend.enums.BillStatus;
 import com.bluemoon.backend.exception.NotFoundException;
 import com.bluemoon.backend.repository.ApartmentRepository;
 import com.bluemoon.backend.repository.BillRepository;
 import com.bluemoon.backend.repository.FeePeriodRepository;
+import com.bluemoon.backend.repository.FeeTypeRepository;
 import com.bluemoon.backend.repository.PaymentRepository;
 import com.bluemoon.backend.util.ExcelExportUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.math.BigDecimal;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,29 +35,50 @@ public class StatisticsService {
     private final PaymentRepository paymentRepository;
     private final ApartmentRepository apartmentRepository;
     private final FeePeriodRepository feePeriodRepository;
+    private final FeeTypeRepository feeTypeRepository;
 
     /** File Excel đã tạo: tên file gợi ý + nội dung. */
     public record ExcelFile(String fileName, byte[] content) {}
 
-    /** feePeriodId = null nghĩa là tất cả đợt thu. */
     @Transactional(readOnly = true)
-    public ContributionStatistics getContributions(Long feePeriodId) {
-        return summarize(billRepository.search(feePeriodId, null, null), apartmentRepository.count());
+    public ContributionStatistics getContributions(StatisticsFilter filter) {
+        return summarize(findBills(filter), apartmentRepository.count());
     }
 
     @Transactional(readOnly = true)
-    public ExcelFile exportExcel(Long feePeriodId) {
-        String title = "Phạm vi: tất cả đợt thu";
-        String fileName = "bao-cao-thu-phi-tat-ca.xlsx";
-        if (feePeriodId != null) {
-            FeePeriod period = feePeriodRepository.findWithFeeType(feePeriodId)
-                    .orElseThrow(() -> new NotFoundException("Không tìm thấy đợt thu id=" + feePeriodId));
-            title = "Đợt thu: " + period.getFeeType().getName() + " - " + period.getName();
-            fileName = "bao-cao-thu-phi-dot-" + feePeriodId + ".xlsx";
+    public ExcelFile exportExcel(StatisticsFilter filter) {
+        List<String> scope = new ArrayList<>();
+        StringBuilder fileName = new StringBuilder("bao-cao-thu-phi");
+        if (filter.feePeriodId() != null) {
+            FeePeriod period = feePeriodRepository.findWithFeeType(filter.feePeriodId())
+                    .orElseThrow(() -> new NotFoundException("Không tìm thấy đợt thu id=" + filter.feePeriodId()));
+            scope.add("Đợt thu: " + period.getFeeType().getName() + " - " + period.getName());
+            fileName.append("-dot-").append(period.getId());
         }
-        List<Bill> bills = billRepository.search(feePeriodId, null, null);
-        return new ExcelFile(fileName, ExcelExportUtil.exportReport(title,
-                summarize(bills, apartmentRepository.count()), bills, paymentRepository.findForReport(feePeriodId)));
+        if (filter.month() != null) {
+            scope.add("Tháng " + filter.month().format(DateTimeFormatter.ofPattern("MM/yyyy")));
+            fileName.append("-thang-").append(filter.month());
+        }
+        if (filter.feeTypeId() != null) {
+            FeeType feeType = feeTypeRepository.findById(filter.feeTypeId())
+                    .orElseThrow(() -> new NotFoundException("Không tìm thấy loại phí id=" + filter.feeTypeId()));
+            scope.add("Loại phí: " + feeType.getName());
+            fileName.append("-loai-").append(feeType.getId());
+        }
+        if (scope.isEmpty()) {
+            scope.add("Phạm vi: tất cả đợt thu");
+            fileName.append("-tat-ca");
+        }
+        List<Bill> bills = findBills(filter);
+        List<Payment> payments = paymentRepository.findForReport(filter.feePeriodId()).stream()
+                .filter(p -> filter.matches(p.getBill().getFeePeriod())).toList();
+        return new ExcelFile(fileName + ".xlsx", ExcelExportUtil.exportReport(String.join(", ", scope),
+                summarize(bills, apartmentRepository.count()), bills, payments));
+    }
+
+    private List<Bill> findBills(StatisticsFilter filter) {
+        return billRepository.search(filter.feePeriodId(), null, null).stream()
+                .filter(b -> filter.matches(b.getFeePeriod())).toList();
     }
 
     /**
@@ -80,6 +107,8 @@ public class StatisticsService {
                 unpaid.stream().map(b -> b.getApartment().getId()).distinct().count(),
                 sumDue(bills),
                 sumPaid(bills),
+                sumPaid(required),
+                sumPaid(bills).subtract(sumPaid(required)),
                 unpaid.stream().map(Bill::getRemaining).reduce(BigDecimal.ZERO, BigDecimal::add),
                 rate(required),
                 periods,

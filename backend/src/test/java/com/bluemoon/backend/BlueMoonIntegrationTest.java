@@ -25,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.UUID;
 
@@ -283,6 +284,8 @@ class BlueMoonIntegrationTest {
         assertEquals(50, number(stats, "$.totalBills"));
         assertEquals(2.0, number(stats, "$.completionRate"), 0.001);
         assertEquals(51000, number(stats, "$.totalCollected"));
+        assertEquals(1000, number(stats, "$.requiredCollected"));
+        assertEquals(50000, number(stats, "$.voluntaryCollected"));
         assertEquals(49000, number(stats, "$.totalOutstanding"));
         String rate = "$.periods[?(@.feePeriodId==" + fund + ")].completionRate";
         assertNull(((List<?>) read(stats, rate)).getFirst());
@@ -357,6 +360,28 @@ class BlueMoonIntegrationTest {
         ok("PUT", "/api/admin/users/" + user.getId() + "/enabled", "{\"enabled\":true}", admin);
         login(user.getUsername(), "NewPass123");
         call(401, "PUT", own, "{\"currentPassword\":\"a\",\"newPassword\":\"NewPass123\"}", null);
+    }
+
+    @Test
+    void statisticsFilterByMonthAndFeeType() throws Exception {
+        int service = createFeeType("Phí quản lý", "FIXED", 1000);
+        int cleaning = createFeeType("Phí vệ sinh", "FIXED", 2000);
+        createPeriod(service, "Tháng này");
+        createPeriod(cleaning, "Tháng này");
+        call(201, "POST", "/api/admin/fee-periods",
+                "{\"feeTypeId\":%d,\"name\":\"Tháng 01/2020\",\"startDate\":\"2020-01-01\",\"endDate\":\"2020-01-31\"}".formatted(service), admin);
+
+        String url = "/api/admin/statistics/contributions";
+        assertEquals(3, number(ok("GET", url, null, admin), "$.periods.length()"));
+        String january = ok("GET", url + "?month=2020-01", null, admin);
+        assertEquals(50000, number(january, "$.totalDue"));
+        assertEquals("Tháng 01/2020", text(january, "$.periods[0].name"));
+        assertEquals(2, number(ok("GET", url + "?feeTypeId=" + service, null, admin), "$.periods.length()"));
+        String both = ok("GET", url + "?month=" + YearMonth.now() + "&feeTypeId=" + cleaning, null, admin);
+        assertEquals(100000, number(both, "$.totalDue"));
+        assertEquals(0, number(ok("GET", url + "?month=2020-01&feeTypeId=" + cleaning, null, admin), "$.totalBills"));
+        call(400, "GET", url + "?month=abc", null, admin);
+        ok("GET", "/api/admin/statistics/export?month=2020-01&feeTypeId=" + service, null, admin);
     }
 
     @Test
