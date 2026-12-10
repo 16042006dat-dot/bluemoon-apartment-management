@@ -69,7 +69,7 @@ function BlueMoonBackdrop() {
         />
       ))}
 
-      {/* Luxury Apartment Towers + Reflective Infinity Water Courtyard */}
+      {/* Luxury Apartment Towers + Reflective Infinity Water Courtyard (framed cleanly along bottom horizon) */}
       <svg
         viewBox="0 0 1440 400"
         preserveAspectRatio="xMidYMax slice"
@@ -78,8 +78,10 @@ function BlueMoonBackdrop() {
           bottom: 0,
           left: 0,
           width: '100%',
-          height: '46%',
-          minHeight: 240,
+          height: '28%',
+          minHeight: 150,
+          maxHeight: 240,
+          opacity: 0.88,
         }}
       >
         <defs>
@@ -139,7 +141,7 @@ function BlueMoonBackdrop() {
             height="6.5"
             rx="1.5"
             fill={idx % 3 === 0 ? '#F3E5AB' : '#D4AF37'}
-            fillOpacity={idx % 2 === 0 ? '0.82' : '0.52'}
+            fillOpacity={idx % 2 === 0 ? '0.62' : '0.36'}
           />
         ))}
 
