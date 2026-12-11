@@ -17,6 +17,7 @@ import {
 import axiosClient from '../api/axiosClient';
 import BlueMoonEmpty from '../components/BlueMoonEmpty';
 import CountUpNumber from '../components/CountUpNumber';
+import DynamicSkyBannerBackdrop from '../components/DynamicSkyBannerBackdrop';
 import MoonOrbit3D from '../components/MoonOrbit3D';
 import { useAuth } from '../context/AuthContext';
 import { formatDateTime, formatMoney } from '../utils/format';
@@ -230,29 +231,7 @@ function Dashboard() {
     <Flex vertical gap={20}>
       {/* 5-Star Executive Welcome Banner */}
       <div className="bm-welcome-banner">
-        {/* Architectural twin-tower silhouette accent on right */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 260 190"
-          style={{
-            position: 'absolute',
-            right: 12,
-            bottom: 0,
-            width: 240,
-            height: 175,
-            opacity: 0.36,
-            pointerEvents: 'none',
-          }}
-        >
-          <rect x="30" y="55" width="62" height="135" rx="2" fill="#0B1E38" stroke="#D4AF37" strokeWidth="1" />
-          <rect x="108" y="25" width="76" height="165" rx="2" fill="#0F294A" stroke="#E5C158" strokeWidth="1.2" />
-          <rect x="196" y="72" width="48" height="118" rx="2" fill="#0B1E38" stroke="#D4AF37" strokeWidth="0.9" />
-          {[
-            [44, 74], [66, 74], [44, 98], [66, 122], [122, 46], [148, 46], [122, 72], [148, 98], [122, 124], [208, 92],
-          ].map(([x, y], i) => (
-            <rect key={i} x={x} y={y} width="12" height="5" rx="1" fill="#F3E5AB" fillOpacity="0.85" />
-          ))}
-        </svg>
+        <DynamicSkyBannerBackdrop />
 
         <Flex justify="space-between" align="center" wrap gap={20} style={{ position: 'relative', zIndex: 2 }}>
           <div style={{ maxWidth: 640 }}>
@@ -276,9 +255,10 @@ function Dashboard() {
                 loading={loading}
                 onClick={loadDashboard}
                 style={{
-                  background: 'rgba(255, 255, 255, 0.08)',
-                  borderColor: 'rgba(243, 229, 171, 0.35)',
+                  background: 'rgba(6, 17, 33, 0.42)',
+                  borderColor: 'rgba(243, 229, 171, 0.55)',
                   color: '#F3E5AB',
+                  backdropFilter: 'blur(6px)',
                 }}
               >
                 Làm mới số liệu

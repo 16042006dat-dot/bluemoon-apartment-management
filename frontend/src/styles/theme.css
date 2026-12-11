@@ -585,6 +585,87 @@ body,
   transform-origin: center;
 }
 
+/* ---------------- Living Sky: Clouds, Airplanes & Day-Sunset-Night Cycle ---------------- */
+@keyframes bmCloudTravel {
+  0% {
+    transform: translateX(-22%);
+  }
+  100% {
+    transform: translateX(122%);
+  }
+}
+
+@keyframes bmPlaneAcrossRight {
+  0% {
+    transform: translate(-12%, 22px) rotate(-4deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.95;
+  }
+  90% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(112%, -38px) rotate(-4deg);
+    opacity: 0;
+  }
+}
+
+@keyframes bmPlaneAcrossLeft {
+  0% {
+    transform: translate(112%, -10px) rotate(3deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.85;
+  }
+  90% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate(-14%, 26px) rotate(3deg);
+    opacity: 0;
+  }
+}
+
+@keyframes bmBeaconBlink {
+  0%,
+  72%,
+  100% {
+    opacity: 0.15;
+  }
+  78%,
+  88% {
+    opacity: 1;
+  }
+}
+
+.bm-sky-cloud {
+  position: absolute;
+  pointer-events: none;
+  animation: bmCloudTravel linear infinite;
+  will-change: transform;
+}
+
+.bm-plane-right {
+  position: absolute;
+  pointer-events: none;
+  animation: bmPlaneAcrossRight linear infinite;
+  will-change: transform, opacity;
+}
+
+.bm-plane-left {
+  position: absolute;
+  pointer-events: none;
+  animation: bmPlaneAcrossLeft linear infinite;
+  will-change: transform, opacity;
+}
+
+.bm-plane-beacon {
+  animation: bmBeaconBlink 1.8s ease-in-out infinite;
+}
+
 .bm-scene-switcher {
   position: fixed;
   right: 22px;

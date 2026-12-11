@@ -18,6 +18,7 @@ import {
 import { HistoryOutlined, MessageOutlined, PlusOutlined, PrinterOutlined, QrcodeOutlined, SearchOutlined } from '@ant-design/icons';
 import { Sparkles } from 'lucide-react';
 import axiosClient from '../api/axiosClient';
+import DynamicSkyBannerBackdrop from '../components/DynamicSkyBannerBackdrop';
 import MoonOrbit3D from '../components/MoonOrbit3D';
 import ReceiptModal from '../components/ReceiptModal';
 import VietQrModal from '../components/VietQrModal';
@@ -165,6 +166,7 @@ function MyPayments() {
     <Flex vertical gap={20}>
       {/* 5-Star VIP Suite Banner */}
       <div className="bm-welcome-banner">
+        <DynamicSkyBannerBackdrop />
         {loading ? (
           <Skeleton active paragraph={{ rows: 2 }} />
         ) : (
@@ -212,9 +214,10 @@ function MyPayments() {
                     setFeedbackModalOpen(true);
                   }}
                   style={{
-                    background: 'rgba(255, 255, 255, 0.08)',
-                    borderColor: 'rgba(243, 229, 171, 0.35)',
+                    background: 'rgba(6, 17, 33, 0.42)',
+                    borderColor: 'rgba(243, 229, 171, 0.55)',
                     color: '#F3E5AB',
+                    backdropFilter: 'blur(6px)',
                   }}
                 >
                   Báo sai thông tin / Gửi phản ánh
