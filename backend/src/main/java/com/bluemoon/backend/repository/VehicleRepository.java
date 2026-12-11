@@ -19,6 +19,8 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
     /** Tính cả xe đã xóa mềm (dòng vẫn còn trong DB). */
     boolean existsByApartmentId(Long apartmentId);
 
+    long countByActiveTrueAndDeletedAtIsNull();
+
     @Query("SELECT v FROM Vehicle v JOIN FETCH v.apartment a WHERE v.deletedAt IS NULL AND (:apartmentId IS NULL OR a.id = :apartmentId) "
             + "AND (:type IS NULL OR v.vehicleType = :type) AND (:active IS NULL OR v.active = :active) "
             + "ORDER BY a.apartmentCode, v.licensePlate")

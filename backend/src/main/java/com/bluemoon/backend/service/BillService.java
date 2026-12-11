@@ -1,5 +1,6 @@
 package com.bluemoon.backend.service;
 
+import com.bluemoon.backend.dto.bill.BillAmountUpdateRequest;
 import com.bluemoon.backend.dto.bill.BillDetail;
 import com.bluemoon.backend.dto.bill.BillFilter;
 import com.bluemoon.backend.dto.bill.BillSummary;
@@ -48,6 +49,7 @@ public class BillService {
     private final SoftDeleteService softDeleteService;
     private final VehicleBillingService vehicleBillingService;
     private final BillMapper mapper;
+    private final ActivityLogService activityLogService;
 
     @Transactional(readOnly = true)
     public List<BillSummary> findAll(BillFilter filter) {
@@ -92,6 +94,10 @@ public class BillService {
             bills.add(bill);
         }
         billRepository.saveAll(bills);
+        if (!bills.isEmpty()) {
+            activityLogService.record("GENERATE", "PAYMENT",
+                    "Tạo " + bills.size() + " hóa đơn " + feeType.getName() + " (" + period.getName() + ")");
+        }
         return bills.size();
     }
 
@@ -111,6 +117,30 @@ public class BillService {
         }
         savePayment(bill, amount, request.paymentDate() == null ? LocalDate.now() : request.paymentDate(),
                 collectorUsername, SearchUtil.trimToNull(request.note()));
+        return getDetail(billId);
+    }
+
+    /** Cập nhật số tiền phải nộp cho từng hóa đơn (dùng cho thu hộ Điện/Nước/Internet hoặc điều chỉnh). */
+    @Transactional
+    public BillDetail updateAmount(Long billId, BillAmountUpdateRequest request, String actorUsername) {
+        Bill bill = billRepository.findForUpdate(billId).orElseThrow(() -> notFound(billId));
+        BigDecimal newDue = request.amountDue().setScale(2, RoundingMode.HALF_UP);
+        if (newDue.compareTo(bill.getAmountPaid()) < 0) {
+            throw new BadRequestException("Số tiền phải nộp không thể nhỏ hơn số hộ dân đã đóng ("
+                    + VehicleBillingService.money(bill.getAmountPaid()) + ")");
+        }
+        if (request.quantity() != null) {
+            bill.setQuantity(request.quantity().setScale(2, RoundingMode.HALF_UP));
+        }
+        bill.setAmountDue(newDue);
+        String note = SearchUtil.trimToNull(request.note());
+        if (note != null) {
+            bill.setNote(note);
+        }
+        bill.setStatus(statusOf(bill));
+        activityLogService.recordForUser(actorUsername, "UPDATE", "PAYMENT",
+                "Cập nhật số tiền hóa đơn căn hộ " + bill.getApartment().getApartmentCode()
+                        + " (" + bill.getFeePeriod().getName() + "): " + VehicleBillingService.money(newDue));
         return getDetail(billId);
     }
 
@@ -172,6 +202,10 @@ public class BillService {
 
         bill.setAmountPaid(bill.getAmountPaid().add(amount));
         bill.setStatus(statusOf(bill));
+        boolean isRefund = amount.signum() < 0;
+        activityLogService.recordForUser(collectorUsername, isRefund ? "REFUND" : "PAY", "PAYMENT",
+                (isRefund ? "Hoàn tiền " : "Thu ") + amount.abs().stripTrailingZeros().toPlainString()
+                        + "đ - căn hộ " + bill.getApartment().getApartmentCode() + " (" + bill.getFeePeriod().getName() + ")");
     }
 
     /** Khoản tự nguyện: nộp bao nhiêu cũng là PAID. */

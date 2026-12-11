@@ -13,6 +13,12 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
 
     boolean existsByApartmentId(Long apartmentId);
 
+    boolean existsByIdCard(String idCard);
+
+    boolean existsByIdCardAndIdNot(String idCard, Long id);
+
+    long countByStatus(ResidentStatus status);
+
     @Query("SELECT r FROM Resident r JOIN FETCH r.apartment a WHERE (:apartmentId IS NULL OR a.id = :apartmentId) "
             + "AND (:status IS NULL OR r.status = :status) "
             + "AND (:keyword IS NULL OR LOWER(r.fullName) LIKE :keyword OR r.idCard LIKE :keyword) "

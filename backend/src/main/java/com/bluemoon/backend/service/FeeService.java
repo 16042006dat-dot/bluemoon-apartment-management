@@ -4,6 +4,8 @@ import com.bluemoon.backend.dto.fee.*;
 import com.bluemoon.backend.entity.Bill;
 import com.bluemoon.backend.entity.FeePeriod;
 import com.bluemoon.backend.entity.FeeType;
+import com.bluemoon.backend.entity.User;
+import com.bluemoon.backend.enums.BillStatus;
 import com.bluemoon.backend.enums.CalculationMethod;
 import com.bluemoon.backend.enums.FeePeriodStatus;
 import com.bluemoon.backend.exception.BadRequestException;
@@ -14,6 +16,7 @@ import com.bluemoon.backend.repository.BillRepository;
 import com.bluemoon.backend.repository.BillRepository.PeriodTotals;
 import com.bluemoon.backend.repository.FeePeriodRepository;
 import com.bluemoon.backend.repository.FeeTypeRepository;
+import com.bluemoon.backend.repository.UserRepository;
 import com.bluemoon.backend.util.SearchUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -33,10 +36,14 @@ public class FeeService {
     private final FeeTypeRepository feeTypeRepository;
     private final FeePeriodRepository feePeriodRepository;
     private final BillRepository billRepository;
+    private final UserRepository userRepository;
     private final SoftDeleteService softDeleteService;
     private final VehicleBillingService vehicleBillingService;
     private final BillService billService;
+    private final NotificationMailService notificationMailService;
+    private final NotificationService notificationService;
     private final FeeMapper mapper;
+    private final ActivityLogService activityLogService;
 
     // ----------------------------- Loại phí -----------------------------
 
@@ -158,6 +165,7 @@ public class FeeService {
             throw new ConflictException("Không thể xóa đợt thu đã có hộ nộp tiền: " + period.getName());
         }
         softDeleteService.deleteWithBills(period, bills);
+        activityLogService.record("DELETE", "PAYMENT", "Xóa mềm đợt thu " + period.getName());
     }
 
     /** Khôi phục đợt thu và các hóa đơn bị xóa cùng lúc; hóa đơn đã xóa riêng trước đó vẫn giữ trạng thái xóa. */
@@ -169,7 +177,56 @@ public class FeeService {
         List<Bill> bills = billRepository.findByFeePeriodIdAndDeletedAt(id, period.getDeletedAt());
         period.markRestored();
         bills.stream().filter(vehicleBillingService::recalculateForRestore).forEach(Bill::markRestored);
+        activityLogService.record("UPDATE", "PAYMENT", "Khôi phục đợt thu " + period.getName());
         return toDetail(period);
+    }
+
+    /** Gửi email thông báo thu phí / nhắc nợ cho các hộ chưa đóng đủ trong đợt thu. */
+    @Transactional
+    public Map<String, Object> notifyUnpaidBills(Long periodId, String actorUsername) {
+        FeePeriod period = feePeriod(periodId);
+        List<Bill> unpaidBills = billRepository.search(periodId, null, null).stream()
+                .filter(b -> b.getStatus() != BillStatus.PAID)
+                .toList();
+        if (unpaidBills.isEmpty()) {
+            return Map.of("notifiedCount", 0, "unpaidCount", 0,
+                    "message", "Tất cả căn hộ trong đợt thu này đã hoàn tất thanh toán");
+        }
+
+        List<Long> aptIds = unpaidBills.stream().map(b -> b.getApartment().getId()).distinct().toList();
+        Map<Long, List<User>> usersByApt = userRepository.findActiveByApartmentIds(aptIds).stream()
+                .collect(Collectors.groupingBy(u -> u.getApartment().getId()));
+
+        int sent = 0;
+        String title = "Nhắc nộp " + period.getFeeType().getName() + " - " + period.getName();
+        String subject = "[BlueMoon] Thông báo nộp " + period.getFeeType().getName() + " - " + period.getName();
+        for (Bill bill : unpaidBills) {
+            List<User> recipients = usersByApt.getOrDefault(bill.getApartment().getId(), List.of());
+            String remainingText = bill.getAmountDue() == null
+                    ? "Khoản tự nguyện / theo thông báo"
+                    : VehicleBillingService.money(bill.getRemaining());
+            String shortMsg = "Căn hộ " + bill.getApartment().getApartmentCode()
+                    + " còn thiếu " + remainingText + " (hạn " + period.getEndDate() + "). Vui lòng thanh toán sớm.";
+            String body = "Kính gửi chủ hộ căn hộ " + bill.getApartment().getApartmentCode() + ",\n\n"
+                    + "Ban quản trị chung cư BlueMoon thông báo khoản thu:\n"
+                    + "- Loại phí: " + period.getFeeType().getName() + "\n"
+                    + "- Đợt thu: " + period.getName() + " (hạn: " + period.getEndDate() + ")\n"
+                    + "- Số tiền cần đóng: " + remainingText + "\n\n"
+                    + "Vui lòng đăng nhập hệ thống BlueMoon để xem chi tiết và thanh toán.\n"
+                    + "Trân trọng,\nBan quản trị chung cư BlueMoon";
+            for (User u : recipients) {
+                notificationService.create(u, title, shortMsg);
+                notificationMailService.sendBillNotice(u.getEmail(), subject, body);
+                sent++;
+            }
+        }
+        activityLogService.recordForUser(actorUsername, "NOTIFY", "PAYMENT",
+                "Gửi " + sent + " thông báo nhắc nợ đợt " + period.getName());
+        return Map.of(
+                "notifiedCount", sent,
+                "unpaidCount", unpaidBills.size(),
+                "message", "Đã gửi thông báo tới " + sent + " tài khoản cư dân (trên " + unpaidBills.size() + " hóa đơn chưa đóng đủ)"
+        );
     }
 
     // ------------------------------------------------------------------

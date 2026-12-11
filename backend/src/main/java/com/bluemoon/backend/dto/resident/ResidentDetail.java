@@ -9,9 +9,13 @@ public record ResidentDetail(
         Long apartmentId,
         String apartmentCode,
         String fullName,
+        String gender,
         LocalDate dob,
         String idCard,
         String relation,
         ResidentStatus status,
+        LocalDate tempStartDate,
+        LocalDate tempEndDate,
+        String tempNote,
         LocalDateTime createdAt
 ) {}
