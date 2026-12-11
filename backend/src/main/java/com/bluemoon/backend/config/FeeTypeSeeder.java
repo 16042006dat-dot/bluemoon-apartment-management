@@ -25,9 +25,9 @@ public class FeeTypeSeeder implements CommandLineRunner {
     public void run(String... args) {
         seedVehicleFee("Phí gửi xe máy", VehicleType.MOTORBIKE, new BigDecimal("70000"));
         seedVehicleFee("Phí gửi ô tô", VehicleType.CAR, new BigDecimal("1200000"));
-        seedUtilityFee("Tiền điện (thu hộ)", "Thu hộ theo hóa đơn điện lực từng căn hộ", BigDecimal.ZERO);
-        seedUtilityFee("Tiền nước (thu hộ)", "Thu hộ theo chỉ số nước sạch từng căn hộ", BigDecimal.ZERO);
-        seedUtilityFee("Phí Internet (thu hộ)", "Thu hộ cước Internet hàng tháng theo căn hộ", new BigDecimal("200000"));
+        seedUtilityFee("Tiền điện", "Tính theo hóa đơn điện lực từng căn hộ", BigDecimal.ZERO);
+        seedUtilityFee("Tiền nước", "Tính theo chỉ số nước sạch từng căn hộ", BigDecimal.ZERO);
+        seedUtilityFee("Phí Internet", "Cước Internet hàng tháng theo căn hộ", new BigDecimal("200000"));
     }
 
     private void seedVehicleFee(String name, VehicleType vehicleType, BigDecimal unitPrice) {
