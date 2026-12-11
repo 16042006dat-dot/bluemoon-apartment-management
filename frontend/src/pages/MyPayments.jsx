@@ -47,6 +47,12 @@ function MyPayments() {
     { title: 'Còn thiếu', dataIndex: 'remaining', align: 'right', render: formatMoney },
     { title: 'Trạng thái', dataIndex: 'status', render: renderTag(BILL_STATUS) },
     {
+      title: 'Ghi chú',
+      dataIndex: 'note',
+      width: 240,
+      render: (note) => <div style={{ whiteSpace: 'pre-line' }}>{note}</div>,
+    },
+    {
       title: 'Biên lai',
       key: 'receipt',
       width: 120,
@@ -150,7 +156,7 @@ function MyPayments() {
         />
       </Card>
       <Card title="Hóa đơn">
-        <Table rowKey="id" columns={columns} dataSource={bills} loading={loading} pagination={{ pageSize: 10 }} />
+        <Table rowKey="id" columns={columns} dataSource={bills} loading={loading} pagination={{ pageSize: 10 }} scroll={{ x: 900 }} />
       </Card>
       <ReceiptModal bill={receiptRecord} onClose={() => setReceiptRecord(null)} />
     </Flex>

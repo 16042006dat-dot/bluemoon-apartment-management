@@ -150,7 +150,6 @@ function Register() {
                   name="password"
                   label="Mật khẩu"
                   rules={PASSWORD_RULES}
-                  extra="Ban quản lý có thể xem lại mật khẩu này, đừng dùng chung với tài khoản khác"
                 >
                   <Input.Password prefix={<Lock size={15} color="#8190A5" />} autoComplete="new-password" />
                 </Form.Item>

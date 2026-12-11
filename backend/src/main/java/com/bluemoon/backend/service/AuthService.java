@@ -18,6 +18,7 @@ import com.bluemoon.backend.repository.ApartmentRepository;
 import com.bluemoon.backend.repository.UserRepository;
 import com.bluemoon.backend.util.SearchUtil;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.Locale;
@@ -32,7 +33,7 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final ApartmentRepository apartmentRepository;
-    private final PasswordService passwordService;
+    private final PasswordEncoder passwordEncoder;
     private final OtpService otpService;
     private final JwtUtils jwtUtils;
     private final UserMapper mapper;
@@ -46,7 +47,7 @@ public class AuthService {
         }
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new UnauthorizedException(INVALID_CREDENTIALS));
-        if (!passwordService.matches(user, request.password())) {
+        if (!passwordEncoder.matches(request.password(), user.getPassword())) {
             throw new UnauthorizedException(INVALID_CREDENTIALS);
         }
         if (!Boolean.TRUE.equals(user.getEnabled())) {
@@ -87,7 +88,7 @@ public class AuthService {
         user.setRole(Role.USER);
         user.setApartment(apartment);
         user.setEnabled(false);
-        passwordService.setPassword(user, request.password());
+        user.setPassword(passwordEncoder.encode(request.password()));
         return mapper.toSummary(userRepository.save(user));
     }
 
@@ -100,24 +101,24 @@ public class AuthService {
     }
 
     /** Quên mật khẩu bước 1: gửi mã OTP tới email đã đăng ký. */
+    @Transactional(readOnly = true)
     public void sendForgotPasswordOtp(String email) {
-        String normalized = email.trim().toLowerCase(Locale.ROOT);
-        if (!userRepository.existsByEmail(normalized)) {
-            throw new NotFoundException("Không tìm thấy tài khoản nào gắn với email " + normalized);
-        }
-        otpService.sendOtp(normalized);
+        otpService.sendOtp(findByEmail(email).getEmail());
     }
 
-    /** Quên mật khẩu bước 2: xác thực OTP và đặt lại mật khẩu mới. */
+    /** Quên mật khẩu bước 2: xác thực OTP và đặt lại mật khẩu mới. Tài khoản đang bị khóa vẫn bị khóa. */
     @Transactional
     public void resetPassword(ForgotPasswordResetRequest request) {
-        String email = request.email().trim().toLowerCase(Locale.ROOT);
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy tài khoản nào gắn với email " + email));
-        otpService.verifyOtp(email, request.otp());
-        passwordService.setPassword(user, request.newPassword());
-        userRepository.save(user);
+        User user = findByEmail(request.email());
+        otpService.verifyOtp(user.getEmail(), request.otp());
+        user.setPassword(passwordEncoder.encode(request.newPassword()));
         activityLogService.recordForUser(user.getUsername(), "RESET_PASSWORD", "AUTH",
                 "Đặt lại mật khẩu qua OTP email");
+    }
+
+    private User findByEmail(String rawEmail) {
+        String email = rawEmail.trim().toLowerCase(Locale.ROOT);
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy tài khoản nào gắn với email " + email));
     }
 }

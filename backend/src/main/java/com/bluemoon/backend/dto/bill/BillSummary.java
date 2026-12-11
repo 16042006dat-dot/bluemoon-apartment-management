@@ -2,6 +2,7 @@ package com.bluemoon.backend.dto.bill;
 
 import com.bluemoon.backend.enums.BillStatus;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 /** quantity, amountDue là null với khoản tự nguyện. */
 public record BillSummary(
@@ -17,5 +18,8 @@ public record BillSummary(
         BigDecimal amountDue,
         BigDecimal amountPaid,
         BigDecimal remaining,
-        BillStatus status
+        BillStatus status,
+        String note,
+        LocalDateTime deletedAt,
+        String deletedByName
 ) {}

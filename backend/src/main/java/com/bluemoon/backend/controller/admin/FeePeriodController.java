@@ -48,4 +48,10 @@ public class FeePeriodController {
     public void delete(@PathVariable Long id) {
         feeService.deleteFeePeriod(id);
     }
+
+    /** Khôi phục đợt thu đã xóa cùng các hóa đơn của nó. Xem danh sách đã xóa: GET ?deleted=true */
+    @PostMapping("/{id}/restore")
+    public FeePeriodDetail restore(@PathVariable Long id) {
+        return feeService.restoreFeePeriod(id);
+    }
 }

@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Tạo, gửi (qua Gmail) và kiểm tra mã OTP 6 số khi đăng ký tài khoản.
+ * Tạo, gửi (qua Gmail) và kiểm tra mã OTP 6 số khi đăng ký tài khoản và khi quên mật khẩu.
  * Mã lưu trong bộ nhớ: hết hạn sau vài phút, sai quá 5 lần thì hủy, 60 giây mới được xin mã mới.
  * Nếu chưa cấu hình MAIL_USERNAME thì chỉ in mã ra log (để dev/test không cần Gmail).
  */
@@ -90,7 +90,7 @@ public class OtpService {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(mailFrom);
         message.setTo(email);
-        message.setSubject("[BlueMoon] Mã xác thực đăng ký tài khoản");
+        message.setSubject("[BlueMoon] Mã xác thực OTP");
         message.setText("Mã OTP của bạn là: " + code + "\n\n"
                 + "Mã có hiệu lực trong " + ttl.toMinutes() + " phút. "
                 + "Không chia sẻ mã này cho bất kỳ ai.\n\nBan quản lý chung cư BlueMoon");

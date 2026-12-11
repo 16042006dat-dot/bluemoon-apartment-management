@@ -20,6 +20,7 @@ import {
 import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import axiosClient from '../api/axiosClient';
+import { DELETED_COLUMNS, DeletedSwitch, RestoreButton } from '../components/DeletedView';
 import { formatDate, formatMoney, moneyInputProps } from '../utils/format';
 import { PERIOD_STATUS, renderTag, toOptions } from '../utils/constants';
 
@@ -114,8 +115,22 @@ function FeePeriods() {
     }
   };
 
+  const handleRestore = async (recordId) => {
+    try {
+      await axiosClient.post(`/admin/fee-periods/${recordId}/restore`);
+      message.success('Đã khôi phục đợt thu cùng hóa đơn');
+      load();
+    } catch (err) {
+      message.error(err.message);
+    }
+  };
+
   const columns = [
-    { title: 'Đợt thu', dataIndex: 'name', render: (name, record) => <Link to={`/fee-periods/${record.id}`}>{name}</Link> },
+    {
+      title: 'Đợt thu',
+      dataIndex: 'name',
+      render: (name, record) => (record.deletedAt ? name : <Link to={`/fee-periods/${record.id}`}>{name}</Link>),
+    },
     { title: 'Loại phí', dataIndex: 'feeTypeName' },
     {
       title: 'Đơn giá',
@@ -129,37 +144,44 @@ function FeePeriods() {
       render: (_, record) => `${formatDate(record.startDate)} - ${formatDate(record.endDate)}`,
     },
     { title: 'Trạng thái', dataIndex: 'status', render: renderTag(PERIOD_STATUS) },
-    {
-      title: 'Đã đóng',
-      key: 'progress',
-      width: 170,
-      render: (_, record) => (
-        <Progress
-          size="small"
-          percent={record.billCount ? Math.round((record.paidCount / record.billCount) * 100) : 0}
-          format={() => `${record.paidCount}/${record.billCount}`}
-        />
-      ),
-    },
-    { title: 'Đã thu', dataIndex: 'totalCollected', align: 'right', render: formatMoney },
+    ...(filter.deleted
+      ? DELETED_COLUMNS
+      : [
+          {
+            title: 'Đã đóng',
+            key: 'progress',
+            width: 170,
+            render: (_, record) => (
+              <Progress
+                size="small"
+                percent={record.billCount ? Math.round((record.paidCount / record.billCount) * 100) : 0}
+                format={() => `${record.paidCount}/${record.billCount}`}
+              />
+            ),
+          },
+          { title: 'Đã thu', dataIndex: 'totalCollected', align: 'right', render: formatMoney },
+        ]),
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 100,
-      render: (_, record) => (
-        <Space>
-          <Button size="small" aria-label="Sửa" icon={<EditOutlined />} onClick={() => openForm(record)} />
-          <Popconfirm
-            title={`Xóa đợt thu ${record.name}?`}
-            description="Các hóa đơn chưa nộp của đợt này cũng bị xóa."
-            okText="Xóa"
-            cancelText="Hủy"
-            onConfirm={() => handleDelete(record.id)}
-          >
-            <Button size="small" danger aria-label="Xóa" icon={<DeleteOutlined />} />
-          </Popconfirm>
-        </Space>
-      ),
+      width: 130,
+      render: (_, record) =>
+        record.deletedAt ? (
+          <RestoreButton onClick={() => handleRestore(record.id)} />
+        ) : (
+          <Space>
+            <Button size="small" aria-label="Sửa" icon={<EditOutlined />} onClick={() => openForm(record)} />
+            <Popconfirm
+              title={`Xóa đợt thu ${record.name}?`}
+              description="Hóa đơn của đợt này cũng bị xóa theo. Có thể khôi phục ở mục Đã xóa."
+              okText="Xóa"
+              cancelText="Hủy"
+              onConfirm={() => handleDelete(record.id)}
+            >
+              <Button size="small" danger aria-label="Xóa" icon={<DeleteOutlined />} />
+            </Popconfirm>
+          </Space>
+        ),
     },
   ];
 
@@ -170,6 +192,10 @@ function FeePeriods() {
           Đợt thu
         </Typography.Title>
         <Flex gap="small" wrap>
+          <DeletedSwitch
+            value={filter.deleted}
+            onChange={(deleted) => setFilter((f) => ({ ...f, deleted: deleted || undefined }))}
+          />
           <Select
             allowClear
             placeholder="Tất cả loại phí"

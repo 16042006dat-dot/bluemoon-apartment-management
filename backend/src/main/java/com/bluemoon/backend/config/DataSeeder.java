@@ -9,17 +9,21 @@ import com.bluemoon.backend.enums.Role;
 import com.bluemoon.backend.repository.ApartmentRepository;
 import com.bluemoon.backend.repository.ResidentRepository;
 import com.bluemoon.backend.repository.UserRepository;
-import com.bluemoon.backend.service.PasswordService;
-import com.bluemoon.backend.service.PasswordVault;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.security.SecureRandom;
 import java.text.Normalizer;
 import java.time.LocalDate;
@@ -36,8 +40,9 @@ import java.util.stream.Collectors;
  * Mã căn hộ dạng A{tầng 2 chữ số}{số căn 2 chữ số}, VD: A0101, A0505, A1005.
  * Phần lớn căn hộ có sẵn một hộ gia đình (chủ hộ, vợ/chồng, con, bố mẹ, có người tạm trú / tạm vắng),
  * một số căn để trống (căn 03 của các tầng chẵn và căn 05 của tầng 1, 5, 9).
- * Căn nào có chủ hộ thì tạo luôn 1 tài khoản cư dân, username / mật khẩu / gmail ngẫu nhiên;
- * Admin xem ở trang Tài khoản, mật khẩu không ghi ra log.
+ * Căn nào có chủ hộ thì tạo luôn 1 tài khoản cư dân, username / mật khẩu / gmail ngẫu nhiên.
+ * DB chỉ lưu BCrypt nên mật khẩu ban đầu được ghi 1 lần duy nhất ra file SEED_ACCOUNTS_FILE
+ * (đã bị .gitignore chặn) để giao cho cư dân; không ghi ra log.
  * Chỉ tạo những căn / hộ / tài khoản còn thiếu nên chạy lại nhiều lần không bị trùng;
  * dữ liệu sinh theo mã căn hộ nên lần nào chạy cũng ra giống nhau.
  * Tắt bằng bluemoon.seed.enabled=false trong application.properties / .env.
@@ -79,8 +84,10 @@ public class DataSeeder implements CommandLineRunner {
     private final ApartmentRepository apartmentRepository;
     private final ResidentRepository residentRepository;
     private final UserRepository userRepository;
-    private final PasswordService passwordService;
-    private final PasswordVault passwordVault;
+    private final PasswordEncoder passwordEncoder;
+
+    @Value("${bluemoon.seed.accounts-file:}")
+    private String accountsFile = "";
 
     @Override
     @Transactional
@@ -113,15 +120,10 @@ public class DataSeeder implements CommandLineRunner {
         }
 
         int accounts = 0;
-        if (passwordVault.isEnabled()) {
-            for (Apartment apartment : seeded) {
-                if (apartment.getOwnerName() != null && !userRepository.existsByApartmentId(apartment.getId())) {
-                    createOwnerAccount(apartment);
-                    accounts++;
-                }
-            }
+        if (accountsFile.isBlank()) {
+            log.warn("DataSeeder: SEED_ACCOUNTS_FILE trống nên không tạo tài khoản chủ hộ (sẽ không ai biết mật khẩu)");
         } else {
-            log.warn("DataSeeder: chưa đặt PASSWORD_VIEW_KEY nên không tạo tài khoản chủ hộ (sẽ không ai biết mật khẩu)");
+            accounts = seedOwnerAccounts(seeded);
         }
 
         log.info("DataSeeder: {} tầng x {} căn = {} căn hộ (tạo mới {}), tạo {} hộ gia đình với {} nhân khẩu, {} tài khoản chủ hộ",
@@ -205,8 +207,40 @@ public class DataSeeder implements CommandLineRunner {
         return family.size();
     }
 
-    /** Tài khoản cho chủ hộ, VD: nguyenvannam4821 / nguyenvannam4821.bluemoon@gmail.com / mật khẩu 10 ký tự. */
-    private void createOwnerAccount(Apartment apartment) {
+    /** Tạo tài khoản cho các chủ hộ chưa có; ghi file trước, ghi file lỗi thì không tạo (lần khởi động sau thử lại). */
+    private int seedOwnerAccounts(List<Apartment> apartments) {
+        List<User> accounts = new ArrayList<>();
+        StringBuilder lines = new StringBuilder();
+        for (Apartment apartment : apartments) {
+            if (apartment.getOwnerName() == null || userRepository.existsByApartmentId(apartment.getId())) {
+                continue;
+            }
+            String password = randomPassword();
+            User user = newOwnerAccount(apartment, password);
+            accounts.add(user);
+            lines.append(String.join(",", apartment.getApartmentCode(), user.getFullName(),
+                    user.getUsername(), password, user.getEmail())).append('\n');
+        }
+        if (accounts.isEmpty()) {
+            return 0;
+        }
+        Path file = Path.of(accountsFile).toAbsolutePath();
+        try {
+            if (Files.notExists(file)) {
+                Files.writeString(file, "\uFEFFCăn hộ,Chủ hộ,Tên đăng nhập,Mật khẩu ban đầu,Email\n"); // BOM để Excel đọc đúng tiếng Việt
+            }
+            Files.writeString(file, lines, StandardOpenOption.APPEND);
+        } catch (IOException e) {
+            log.error("DataSeeder: không ghi được {} nên chưa tạo tài khoản chủ hộ: {}", file, e.getMessage());
+            return 0;
+        }
+        userRepository.saveAll(accounts);
+        log.info("DataSeeder: tài khoản chủ hộ và mật khẩu ban đầu nằm trong {} (không gửi file này lên Git)", file);
+        return accounts.size();
+    }
+
+    /** VD: nguyenvannam4821 / nguyenvannam4821.bluemoon@gmail.com / mật khẩu 10 ký tự. */
+    private User newOwnerAccount(Apartment apartment, String password) {
         String base = toAscii(apartment.getOwnerName());
         String username;
         do {
@@ -220,8 +254,8 @@ public class DataSeeder implements CommandLineRunner {
         user.setRole(Role.USER);
         user.setApartment(apartment);
         user.setEnabled(true);
-        passwordService.setPassword(user, randomPassword());
-        userRepository.save(user);
+        user.setPassword(passwordEncoder.encode(password));
+        return user;
     }
 
     /** "Nguyễn Đức Nam" -> "nguyenducnam" (tối đa 40 ký tự). */

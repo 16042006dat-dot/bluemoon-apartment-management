@@ -23,8 +23,8 @@ import java.util.List;
 public final class ExcelExportUtil {
 
     private static final String[] BILL_HEADERS = {"STT", "Loại phí", "Đợt thu", "Mã căn hộ", "Tầng", "Chủ hộ",
-            "Số lượng", "Đơn giá", "Phải nộp (VNĐ)", "Đã nộp (VNĐ)", "Còn thiếu (VNĐ)", "Trạng thái"};
-    private static final int[] BILL_WIDTHS = {6, 22, 18, 12, 7, 24, 10, 14, 16, 16, 16, 16};
+            "Số lượng", "Đơn giá", "Phải nộp (VNĐ)", "Đã nộp (VNĐ)", "Còn thiếu (VNĐ)", "Trạng thái", "Ghi chú"};
+    private static final int[] BILL_WIDTHS = {6, 22, 18, 12, 7, 24, 10, 14, 16, 16, 16, 16, 50};
     private static final String[] PAYMENT_HEADERS = {"STT", "Ngày nộp", "Mã căn hộ", "Loại phí", "Đợt thu",
             "Số tiền (VNĐ)", "Người thu", "Ghi chú"};
     private static final int[] PAYMENT_WIDTHS = {6, 13, 12, 22, 18, 16, 24, 30};
@@ -116,14 +116,16 @@ public final class ExcelExportUtil {
 
         int r = 4;
         r = line(sheet, r, s, "Tổng số căn hộ", stats.totalApartments(), null);
-        r = line(sheet, r, s, "Tổng số hóa đơn", stats.totalBills(), null);
+        r = line(sheet, r, s, "Số hóa đơn bắt buộc và gửi xe", stats.totalBills(), null);
         r = line(sheet, r, s, "Hóa đơn đã đóng đủ", stats.paidBills(), null);
         r = line(sheet, r, s, "Hóa đơn chưa đóng đủ", stats.unpaidBills(), null);
         r = line(sheet, r, s, "Số căn hộ còn nợ", stats.unpaidApartments(), null);
         r = line(sheet, r, s, "Tổng phải thu (VNĐ)", stats.totalDue(), s.money);
-        r = line(sheet, r, s, "Tổng đã thu (VNĐ)", stats.totalCollected(), s.money);
-        line(sheet, r, s, "Tổng còn nợ (VNĐ)", stats.totalOutstanding(), s.money);
-        sheet.setColumnWidth(0, 28 * 256);
+        r = line(sheet, r, s, "Đã nộp, bắt buộc và gửi xe (VNĐ)", stats.requiredCollected(), s.money);
+        r = line(sheet, r, s, "Tổng còn nợ (VNĐ)", stats.totalOutstanding(), s.money);
+        r = line(sheet, r, s, "Đóng góp tự nguyện (VNĐ)", stats.voluntaryCollected(), s.money);
+        line(sheet, r, s, "Tổng đã thu (VNĐ)", stats.totalCollected(), s.money);
+        sheet.setColumnWidth(0, 34 * 256);
         sheet.setColumnWidth(1, 22 * 256);
     }
 
@@ -154,6 +156,7 @@ public final class ExcelExportUtil {
             number(row, 9, bill.getAmountPaid(), s.money);
             number(row, 10, bill.getRemaining(), s.money);
             text(row, 11, bill.getStatus().getLabel(), bill.getStatus() == BillStatus.PAID ? s.green : s.red);
+            text(row, 12, bill.getNote(), null);
             due = due.add(bill.getAmountDue() == null ? BigDecimal.ZERO : bill.getAmountDue());
             paid = paid.add(bill.getAmountPaid());
             remaining = remaining.add(bill.getRemaining());

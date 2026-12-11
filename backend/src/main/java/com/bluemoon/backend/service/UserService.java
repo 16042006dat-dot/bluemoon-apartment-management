@@ -16,6 +16,7 @@ import com.bluemoon.backend.repository.UserRepository;
 import com.bluemoon.backend.util.SearchUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -31,7 +32,7 @@ public class UserService {
     private final ApartmentService apartmentService;
     private final BillService billService;
     private final VehicleService vehicleService;
-    private final PasswordService passwordService;
+    private final PasswordEncoder passwordEncoder;
     private final UserMapper mapper;
 
     // ----------------------------- Cho ADMIN -----------------------------
@@ -58,7 +59,7 @@ public class UserService {
         user.setRole(request.role() == null ? Role.USER : request.role());
         user.setEnabled(true);
         applyProfile(user, request.fullName(), request.email(), request.apartmentId());
-        passwordService.setPassword(user, request.password());
+        user.setPassword(passwordEncoder.encode(request.password()));
         return mapper.toDetail(userRepository.save(user));
     }
 
@@ -80,25 +81,14 @@ public class UserService {
         return mapper.toSummary(user);
     }
 
-    /** Xem mật khẩu của 1 cư dân. Mỗi lần xem đều ghi log ai đã xem tài khoản nào. */
-    @Transactional(readOnly = true)
-    public PasswordResponse revealPassword(Long id, String adminUsername) {
-        User user = findEntity(id);
-        if (user.getRole() != Role.USER) {
-            throw new BadRequestException("Chỉ xem được mật khẩu của tài khoản cư dân");
-        }
-        String password = passwordService.reveal(user);
-        log.info("Admin '{}' đã xem mật khẩu của tài khoản '{}'", adminUsername, user.getUsername());
-        return new PasswordResponse(password);
-    }
-
+    /** Chỉ đặt lại được mật khẩu nhân viên (kế toán). Cư dân và Admin tự đổi hoặc tự lấy lại qua email OTP. */
     @Transactional
     public void resetPassword(Long id, String newPassword, String adminUsername) {
         User user = findEntity(id);
-        if (user.getRole() == Role.ADMIN) {
-            throw new BadRequestException("Mật khẩu Admin chỉ do chính người đó đổi, ở mục Đổi mật khẩu");
+        if (user.getRole() != Role.ACCOUNTANT) {
+            throw new BadRequestException("Chỉ chủ tài khoản đổi được mật khẩu này: dùng Đổi mật khẩu hoặc Quên mật khẩu");
         }
-        passwordService.setPassword(user, newPassword);
+        user.setPassword(passwordEncoder.encode(newPassword));
         log.info("Admin '{}' đã đổi mật khẩu của tài khoản '{}'", adminUsername, user.getUsername());
     }
 
@@ -108,13 +98,13 @@ public class UserService {
     @Transactional
     public void changeOwnPassword(String username, String currentPassword, String newPassword) {
         User user = findByUsername(username);
-        if (!passwordService.matches(user, currentPassword)) {
+        if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
             throw new BadRequestException("Mật khẩu hiện tại không đúng");
         }
         if (currentPassword.equals(newPassword)) {
             throw new BadRequestException("Mật khẩu mới phải khác mật khẩu hiện tại");
         }
-        passwordService.setPassword(user, newPassword);
+        user.setPassword(passwordEncoder.encode(newPassword));
     }
 
     // ----------------------------- Cho USER (cư dân) -----------------------------
@@ -126,12 +116,12 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public List<BillSummary> getMyBills(String username) {
-        return billService.findAll(new BillFilter(null, myApartmentId(username), null));
+        return billService.findAll(new BillFilter(null, myApartmentId(username), null, false));
     }
 
     @Transactional(readOnly = true)
     public List<VehicleSummary> getMyVehicles(String username) {
-        return vehicleService.findAll(new VehicleFilter(myApartmentId(username), null, null));
+        return vehicleService.findAll(new VehicleFilter(myApartmentId(username), null, null, false));
     }
 
     // ------------------------------------------------------------------

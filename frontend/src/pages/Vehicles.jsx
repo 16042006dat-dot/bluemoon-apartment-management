@@ -18,6 +18,7 @@ import {
 } from 'antd';
 import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import axiosClient from '../api/axiosClient';
+import { DELETED_COLUMNS, DeletedSwitch, RestoreButton } from '../components/DeletedView';
 import { formatMoney } from '../utils/format';
 import { VEHICLE_TYPES, renderTag, toOptions } from '../utils/constants';
 
@@ -29,6 +30,7 @@ function Vehicles() {
   const [vehicles, setVehicles] = useState([]);
   const [apartments, setApartments] = useState([]);
   const [apartmentId, setApartmentId] = useState(null);
+  const [deleted, setDeleted] = useState(false); // đang xem danh sách xe đã xóa
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState(null); // null = đóng, {} = thêm mới, record = sửa
   const [submitting, setSubmitting] = useState(false);
@@ -36,14 +38,14 @@ function Vehicles() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const params = apartmentId ? { apartmentId } : {};
+      const params = { apartmentId: apartmentId || undefined, deleted: deleted || undefined };
       setVehicles(await axiosClient.get('/admin/vehicles', { params }));
     } catch (err) {
       message.error(err.message);
     } finally {
       setLoading(false);
     }
-  }, [apartmentId, message]);
+  }, [apartmentId, deleted, message]);
 
   useEffect(() => {
     axiosClient
@@ -109,6 +111,16 @@ function Vehicles() {
     }
   };
 
+  const handleRestore = async (recordId) => {
+    try {
+      await axiosClient.post(`/admin/vehicles/${recordId}/restore`);
+      message.success('Đã khôi phục xe');
+      load();
+    } catch (err) {
+      message.error(err.message);
+    }
+  };
+
   const columns = [
     { title: 'Căn hộ', dataIndex: 'apartmentCode' },
     { title: 'Biển số', dataIndex: 'licensePlate' },
@@ -124,17 +136,27 @@ function Vehicles() {
       dataIndex: 'active',
       render: (isActive) => (isActive ? <Tag color="green">Đang gửi</Tag> : <Tag>Ngừng gửi</Tag>),
     },
+    ...(deleted ? DELETED_COLUMNS : []),
     {
       title: 'Thao tác',
       key: 'actions',
-      render: (_, record) => (
-        <Space>
-          <Button size="small" icon={<EditOutlined />} onClick={() => openForm(record)} />
-          <Popconfirm title={`Xóa xe ${record.licensePlate}?`} okText="Xóa" cancelText="Hủy" onConfirm={() => handleDelete(record.id)}>
-            <Button size="small" danger icon={<DeleteOutlined />} />
-          </Popconfirm>
-        </Space>
-      ),
+      render: (_, record) =>
+        record.deletedAt ? (
+          <RestoreButton onClick={() => handleRestore(record.id)} />
+        ) : (
+          <Space>
+            <Button size="small" icon={<EditOutlined />} onClick={() => openForm(record)} />
+            <Popconfirm
+              title={`Xóa xe ${record.licensePlate}?`}
+              description="Tiền gửi xe đã nộp trong đợt này không được hoàn lại. Có thể khôi phục xe ở mục Đã xóa."
+              okText="Xóa"
+              cancelText="Hủy"
+              onConfirm={() => handleDelete(record.id)}
+            >
+              <Button size="small" danger icon={<DeleteOutlined />} />
+            </Popconfirm>
+          </Space>
+        ),
     },
   ];
 
@@ -145,6 +167,7 @@ function Vehicles() {
           Xe gửi
         </Typography.Title>
         <Flex gap="small" wrap>
+          <DeletedSwitch value={deleted} onChange={setDeleted} />
           <Select
             allowClear
             showSearch
@@ -164,11 +187,13 @@ function Vehicles() {
         </Flex>
       </Flex>
 
-      <Flex gap="large" wrap style={{ marginBottom: 16 }}>
-        <Statistic title="Xe máy đang gửi" value={active.filter((v) => v.vehicleType === 'MOTORBIKE').length} />
-        <Statistic title="Ô tô đang gửi" value={active.filter((v) => v.vehicleType === 'CAR').length} />
-        <Statistic title="Tổng phí gửi xe / tháng" value={formatMoney(totalMonthlyFee)} />
-      </Flex>
+      {!deleted && (
+        <Flex gap="large" wrap style={{ marginBottom: 16 }}>
+          <Statistic title="Xe máy đang gửi" value={active.filter((v) => v.vehicleType === 'MOTORBIKE').length} />
+          <Statistic title="Ô tô đang gửi" value={active.filter((v) => v.vehicleType === 'CAR').length} />
+          <Statistic title="Tổng phí gửi xe / tháng" value={formatMoney(totalMonthlyFee)} />
+        </Flex>
+      )}
 
       <Table rowKey="id" columns={columns} dataSource={vehicles} loading={loading} />
 
@@ -193,7 +218,7 @@ function Vehicles() {
             name="vehicleType"
             label="Loại xe"
             rules={[{ required: true, message: 'Chọn loại xe' }]}
-            extra="Đơn giá lấy từ trang Loại phí (Phí gửi xe máy, Phí gửi ô tô)"
+            extra="Đổi loại xe sẽ tự cập nhật hóa đơn của đợt thu đang mở: tăng tiền thì truy thu, giảm tiền thì không hoàn"
           >
             <Select options={toOptions(VEHICLE_TYPES)} />
           </Form.Item>

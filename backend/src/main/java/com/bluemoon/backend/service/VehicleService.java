@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Quản lý xe gửi. Tiền gửi xe được tính khi tạo đợt thu (xem BillService). */
+/** Quản lý xe gửi. Hóa đơn của đợt thu đang mở tự cập nhật theo xe (xem VehicleBillingService). */
 @Service
 @RequiredArgsConstructor
 public class VehicleService {
@@ -31,6 +31,8 @@ public class VehicleService {
     private final VehicleRepository vehicleRepository;
     private final FeeTypeRepository feeTypeRepository;
     private final ApartmentService apartmentService;
+    private final VehicleBillingService vehicleBillingService;
+    private final SoftDeleteService softDeleteService;
     private final VehicleMapper mapper;
 
     @Transactional(readOnly = true)
@@ -39,7 +41,10 @@ public class VehicleService {
         for (VehicleType type : VehicleType.values()) {
             fees.put(type, monthlyFee(type));
         }
-        return vehicleRepository.search(filter.apartmentId(), filter.vehicleType(), filter.active()).stream()
+        List<Vehicle> vehicles = filter.onlyDeleted()
+                ? vehicleRepository.findDeleted(filter.apartmentId())
+                : vehicleRepository.search(filter.apartmentId(), filter.vehicleType(), filter.active());
+        return vehicles.stream()
                 .map(v -> mapper.toSummary(v, fees.get(v.getVehicleType())))
                 .toList();
     }
@@ -54,25 +59,45 @@ public class VehicleService {
         Vehicle vehicle = new Vehicle();
         apply(vehicle, request.apartmentId(), request.licensePlate(), request.vehicleType(),
                 request.brand(), request.active());
-        return toDetail(vehicleRepository.save(vehicle));
+        vehicleRepository.save(vehicle);
+        vehicleBillingService.onCreated(vehicle);
+        return toDetail(vehicle);
     }
 
     @Transactional
     public VehicleDetail update(Long id, VehicleUpdateRequest request) {
         Vehicle vehicle = findEntity(id);
+        VehicleBillingService.Charge before = VehicleBillingService.Charge.of(vehicle);
         apply(vehicle, request.apartmentId(), request.licensePlate(), request.vehicleType(),
                 request.brand(), request.active());
+        vehicleBillingService.onUpdated(before, vehicle);
         return toDetail(vehicle);
     }
 
     @Transactional
     public void delete(Long id) {
-        vehicleRepository.delete(findEntity(id));
+        Vehicle vehicle = findEntity(id);
+        VehicleBillingService.Charge before = VehicleBillingService.Charge.of(vehicle);
+        softDeleteService.delete(vehicle);
+        vehicleBillingService.onDeleted(before, vehicle.getLicensePlate());
+    }
+
+    /** Khôi phục xe đã xóa; nếu xe đang gửi thì hóa đơn của đợt đang mở được tính lại như khi thêm xe. */
+    @Transactional
+    public VehicleDetail restore(Long id) {
+        Vehicle vehicle = vehicleRepository.findById(id).filter(Vehicle::isDeleted)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy xe đã xóa id=" + id));
+        if (vehicleRepository.existsByLicensePlateAndDeletedAtIsNull(vehicle.getLicensePlate())) {
+            throw new ConflictException("Biển số đã được đăng ký lại cho xe khác: " + vehicle.getLicensePlate());
+        }
+        vehicle.markRestored();
+        vehicleBillingService.onCreated(vehicle);
+        return toDetail(vehicle);
     }
 
     private void apply(Vehicle vehicle, Long apartmentId, String rawPlate, VehicleType type, String brand, Boolean active) {
         String plate = rawPlate.replace(" ", "").toUpperCase(Locale.ROOT);
-        if (!plate.equals(vehicle.getLicensePlate()) && vehicleRepository.existsByLicensePlate(plate)) {
+        if (!plate.equals(vehicle.getLicensePlate()) && vehicleRepository.existsByLicensePlateAndDeletedAtIsNull(plate)) {
             throw new ConflictException("Biển số đã được đăng ký: " + plate);
         }
         vehicle.setApartment(apartmentService.findEntity(apartmentId));
@@ -91,7 +116,7 @@ public class VehicleService {
     }
 
     private Vehicle findEntity(Long id) {
-        return vehicleRepository.findById(id)
+        return vehicleRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy xe id=" + id));
     }
 }

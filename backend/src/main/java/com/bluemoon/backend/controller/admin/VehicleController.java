@@ -47,4 +47,10 @@ public class VehicleController {
     public void delete(@PathVariable Long id) {
         service.delete(id);
     }
+
+    /** Khôi phục xe đã xóa. Xem danh sách đã xóa: GET ?deleted=true */
+    @PostMapping("/{id}/restore")
+    public VehicleDetail restore(@PathVariable Long id) {
+        return service.restore(id);
+    }
 }

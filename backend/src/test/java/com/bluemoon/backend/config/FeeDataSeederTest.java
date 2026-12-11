@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
         "spring.jpa.show-sql=false",
         "spring.mail.username=",
         "jwt.secret=only-for-automated-tests-0123456789abcdef",
-        "bluemoon.password-view.key=only-for-automated-tests-fedcba9876543210",
+        "bluemoon.seed.accounts-file=target/tai-khoan-mau-seed.csv",
         "bluemoon.admin.username=admin",
         "bluemoon.admin.password=TestAdmin123",
         "bluemoon.admin.email=",

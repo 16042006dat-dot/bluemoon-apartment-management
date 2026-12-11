@@ -14,13 +14,13 @@ import java.time.LocalDateTime;
 @Entity
 @Table(
         name = "fee_periods",
-        uniqueConstraints = @UniqueConstraint(name = "uk_fee_periods_type_name", columnNames = {"fee_type_id", "name"})
+        uniqueConstraints = @UniqueConstraint(name = "uk_fee_periods_type_name", columnNames = {"fee_type_id", "name", "deleted_key"})
 )
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class FeePeriod {
+public class FeePeriod extends SoftDeletable {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

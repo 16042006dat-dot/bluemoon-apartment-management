@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.security.core.Authentication;
 import java.util.List;
 
-/** [ADMIN] API quản lý tài khoản: xem, tạo, sửa, khóa / mở khóa, xem và đổi mật khẩu. */
+/** [ADMIN] API quản lý tài khoản: xem, tạo, sửa, khóa / mở khóa. */
 @RestController
 @RequestMapping("/api/admin/users")
 @RequiredArgsConstructor
@@ -46,12 +46,7 @@ public class UserManagementController {
         return userService.setEnabled(id, request.enabled(), authentication.getName());
     }
 
-    /** Chỉ gọi khi Admin bấm "Xem mật khẩu" của đúng tài khoản đó. */
-    @GetMapping("/{id}/password")
-    public PasswordResponse revealPassword(@PathVariable Long id, Authentication authentication) {
-        return userService.revealPassword(id, authentication.getName());
-    }
-
+    /** Chỉ dùng cho tài khoản kế toán; mật khẩu cư dân Admin không xem, không đổi được. */
     @PutMapping("/{id}/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void resetPassword(@PathVariable Long id, @Valid @RequestBody ResetPasswordRequest request,

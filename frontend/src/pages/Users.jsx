@@ -6,7 +6,7 @@ import UserPasswordModal from '../components/UserPasswordModal';
 import { useAuth } from '../context/AuthContext';
 import { PASSWORD_RULES, ROLES, renderTag, toOptions } from '../utils/constants';
 
-/** [ADMIN] Tài khoản: tạo, sửa, duyệt cư dân mới đăng ký, khóa / mở khóa, xem và đổi mật khẩu. */
+/** [ADMIN] Tài khoản: tạo, sửa, duyệt cư dân mới đăng ký, khóa / mở khóa. Cư dân tự lấy lại mật khẩu qua email. */
 function Users() {
   const { message } = App.useApp();
   const { user: currentUser } = useAuth();
@@ -21,7 +21,7 @@ function Users() {
   const [updatingId, setUpdatingId] = useState(null);
   const [editing, setEditing] = useState(null); // null = đóng, {} = thêm mới, record = sửa
   const [saving, setSaving] = useState(false);
-  const [passwordUser, setPasswordUser] = useState(null); // tài khoản đang xem / đổi mật khẩu
+  const [passwordUser, setPasswordUser] = useState(null); // tài khoản kế toán đang đặt lại mật khẩu
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -124,9 +124,9 @@ function Users() {
       render: (_, record) => (
         <Space>
           <Button size="small" aria-label="Sửa" icon={<EditOutlined />} onClick={() => openForm(record)} />
-          {record.role !== 'ADMIN' && (
+          {record.role === 'ACCOUNTANT' && (
             <Button size="small" icon={<KeyOutlined />} onClick={() => setPasswordUser(record)}>
-              {record.role === 'USER' ? 'Xem mật khẩu' : 'Đổi mật khẩu'}
+              Đặt lại mật khẩu
             </Button>
           )}
         </Space>
