@@ -1,37 +1,49 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { App as AntApp, Button, ConfigProvider, Flex, Layout, Menu, Spin, Tag, Typography } from 'antd';
+import { App as AntApp, Badge, Button, ConfigProvider, Flex, Layout, Menu, Popover, Spin, Tag, Typography } from 'antd';
 import {
   BarChartOutlined,
+  BellOutlined,
   CalendarOutlined,
   CarOutlined,
+  DashboardOutlined,
   DollarOutlined,
   FileTextOutlined,
+  HistoryOutlined,
   HomeOutlined,
   KeyOutlined,
   LogoutOutlined,
+  MessageOutlined,
   TeamOutlined,
+  UserOutlined,
 } from '@ant-design/icons';
 import viVN from 'antd/locale/vi_VN';
 import dayjs from 'dayjs';
 import 'dayjs/locale/vi';
+import axiosClient from './api/axiosClient';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import ChangePasswordModal from './components/ChangePasswordModal';
+import ProfileModal from './components/ProfileModal';
 import { ROLES } from './utils/constants';
+import { formatMoney } from './utils/format';
 import Login, { homePathFor } from './pages/Login';
+import ActivityLogs from './pages/ActivityLogs';
 import Apartments from './pages/Apartments';
 import FeePeriodDetail from './pages/FeePeriodDetail';
 import FeePeriods from './pages/FeePeriods';
 import FeeTypes from './pages/FeeTypes';
+import Feedbacks from './pages/Feedbacks';
 import ForgotPassword from './pages/ForgotPassword';
 import MyPayments from './pages/MyPayments';
 import Register from './pages/Register';
+import Residents from './pages/Residents';
 import Users from './pages/Users';
 import Vehicles from './pages/Vehicles';
 
 dayjs.locale('vi');
 
-// Thư viện biểu đồ khá nặng nên chỉ tải khi mở trang Thống kê
+// Chỉ tải các trang có biểu đồ nặng khi người dùng mở
+const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Statistics = lazy(() => import('./pages/Statistics'));
 
 const { Header, Sider, Content } = Layout;
@@ -45,10 +57,14 @@ const FEE_MENU = [
 /** Menu bên trái theo vai trò. */
 const MENUS = {
   ADMIN: [
+    { key: '/dashboard', icon: <DashboardOutlined />, label: 'Tổng quan' },
     { key: '/apartments', icon: <HomeOutlined />, label: 'Căn hộ' },
+    { key: '/residents', icon: <TeamOutlined />, label: 'Nhân khẩu' },
     { key: '/vehicles', icon: <CarOutlined />, label: 'Xe gửi' },
     ...FEE_MENU,
-    { key: '/users', icon: <TeamOutlined />, label: 'Tài khoản' },
+    { key: '/feedbacks', icon: <MessageOutlined />, label: 'Phản ánh' },
+    { key: '/users', icon: <UserOutlined />, label: 'Tài khoản' },
+    { key: '/activity-logs', icon: <HistoryOutlined />, label: 'Nhật ký' },
   ],
   ACCOUNTANT: FEE_MENU,
   USER: [{ key: '/my-payments', icon: <FileTextOutlined />, label: 'Căn hộ của tôi' }],
@@ -71,13 +87,125 @@ function ProtectedRoute({ roles }) {
   return <Outlet />;
 }
 
-/** Khung giao diện: menu bên trái + header (tên người dùng, đăng xuất) + nội dung trang. */
+/** Khung giao diện: menu bên trái + header (chuông thông báo, thông tin cá nhân, đổi mật khẩu, đăng xuất) + nội dung. */
 function MainLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [alerts, setAlerts] = useState([]);
+  const [unreadNoticeCount, setUnreadNoticeCount] = useState(0);
+
+  const loadAlerts = () => {
+    if (user?.role === 'USER') {
+      Promise.all([
+        axiosClient.get('/user/my-notifications').catch(() => []),
+        axiosClient.get('/user/my-bills').catch(() => []),
+      ]).then(([notices, list]) => {
+        const unreadNotices = notices.filter((n) => !n.read);
+        setUnreadNoticeCount(unreadNotices.length);
+        const noticeAlerts = unreadNotices.map((n) => ({
+          id: `notice-${n.id}`,
+          title: n.title,
+          desc: n.message,
+          path: '/my-payments',
+        }));
+        const unpaidAlerts = list
+          .filter((b) => b.status !== 'PAID')
+          .map((b) => ({
+            id: `bill-${b.id}`,
+            title: `${b.feeTypeName} — ${b.feePeriodName}`,
+            desc: b.amountDue == null ? 'Khoản thu chưa đóng' : `Còn thiếu ${formatMoney(b.remaining)}`,
+            path: '/my-payments',
+          }));
+        setAlerts([...noticeAlerts, ...unpaidAlerts]);
+      });
+    } else if (user?.role === 'ADMIN') {
+      setUnreadNoticeCount(0);
+      Promise.all([
+        axiosClient.get('/admin/feedbacks', { params: { status: 'PENDING' } }).catch(() => []),
+        axiosClient.get('/admin/users', { params: { enabled: false } }).catch(() => []),
+      ]).then(([feedbackList, pendingUsers]) => {
+        const fbAlerts = feedbackList.map((f) => ({
+          id: `fb-${f.id}`,
+          title: `Phản ánh từ căn ${f.apartmentCode}: ${f.title}`,
+          desc: `${f.username} vừa gửi phản ánh chờ xử lý`,
+          path: '/feedbacks',
+        }));
+        const userAlerts = pendingUsers.map((u) => ({
+          id: `user-${u.id}`,
+          title: `Tài khoản mới chờ duyệt: ${u.fullName || u.username}`,
+          desc: `Căn hộ ${u.apartmentCode || '—'} (@${u.username})`,
+          path: '/users',
+        }));
+        setAlerts([...fbAlerts, ...userAlerts]);
+      });
+    }
+  };
+
+  useEffect(() => {
+    loadAlerts();
+    const timer = setInterval(loadAlerts, 15000);
+    const onFocus = () => loadAlerts();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.role, location.pathname]);
+
+  const handleMarkAllRead = async () => {
+    try {
+      await axiosClient.put('/user/my-notifications/read-all');
+      loadAlerts();
+    } catch {
+      // bỏ qua lỗi mạng tạm thời
+    }
+  };
+
+  const notificationContent = (
+    <div style={{ width: 320 }}>
+      <Flex justify="space-between" align="center" style={{ marginBottom: 8 }}>
+        <Typography.Text strong>Thông báo ({alerts.length})</Typography.Text>
+        {user?.role === 'USER' && unreadNoticeCount > 0 && (
+          <Button type="link" size="small" style={{ padding: 0 }} onClick={handleMarkAllRead}>
+            Đánh dấu đã đọc
+          </Button>
+        )}
+      </Flex>
+      {alerts.length === 0 ? (
+        <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
+          Không có thông báo mới.
+        </Typography.Text>
+      ) : (
+        <Flex vertical gap={8} style={{ maxHeight: 260, overflowY: 'auto' }}>
+          {alerts.slice(0, 6).map((a) => (
+            <div
+              key={a.id}
+              onClick={() => navigate(a.path)}
+              style={{
+                padding: '8px 10px',
+                borderRadius: 8,
+                background: '#fafafa',
+                border: '1px solid #f0f0f0',
+                cursor: 'pointer',
+              }}
+            >
+              <Typography.Text strong style={{ fontSize: 12.5, display: 'block' }}>
+                {a.title}
+              </Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {a.desc}
+              </Typography.Text>
+            </div>
+          ))}
+        </Flex>
+      )}
+    </div>
+  );
 
   const menuItems = MENUS[user?.role] || [];
   const selectedKey = menuItems.find((item) => location.pathname.startsWith(item.key))?.key;
@@ -108,8 +236,28 @@ function MainLayout() {
               Quản lý chung cư BlueMoon
             </Typography.Title>
             <Flex align="center" gap="small">
+              <Popover
+                content={notificationContent}
+                trigger="click"
+                placement="bottomRight"
+                onOpenChange={(open) => open && loadAlerts()}
+              >
+                <Button
+                  type="text"
+                  shape="circle"
+                  aria-label="Thông báo"
+                  icon={
+                    <Badge count={alerts.length} size="small">
+                      <BellOutlined style={{ fontSize: 17 }} />
+                    </Badge>
+                  }
+                />
+              </Popover>
               <Typography.Text strong>{user?.fullName || user?.username}</Typography.Text>
               <Tag color={ROLES[user?.role]?.color}>{ROLES[user?.role]?.label}</Tag>
+              <Button icon={<UserOutlined />} onClick={() => setProfileOpen(true)}>
+                Thông tin cá nhân
+              </Button>
               <Button icon={<KeyOutlined />} onClick={() => setPasswordOpen(true)}>
                 Đổi mật khẩu
               </Button>
@@ -125,6 +273,7 @@ function MainLayout() {
           </Suspense>
         </Content>
       </Layout>
+      <ProfileModal open={profileOpen} onClose={() => setProfileOpen(false)} />
       <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
     </Layout>
   );
@@ -149,9 +298,13 @@ function App() {
 
               <Route element={<ProtectedRoute roles={['ADMIN']} />}>
                 <Route element={<MainLayout />}>
+                  <Route path="/dashboard" element={<Dashboard />} />
                   <Route path="/apartments" element={<Apartments />} />
+                  <Route path="/residents" element={<Residents />} />
                   <Route path="/vehicles" element={<Vehicles />} />
+                  <Route path="/feedbacks" element={<Feedbacks />} />
                   <Route path="/users" element={<Users />} />
+                  <Route path="/activity-logs" element={<ActivityLogs />} />
                 </Route>
               </Route>
 

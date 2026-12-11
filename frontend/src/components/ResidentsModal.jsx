@@ -7,17 +7,18 @@ import { formatDate } from '../utils/format';
 import { RESIDENT_STATUS, renderTag, toOptions } from '../utils/constants';
 
 const RELATIONS = ['Chủ hộ', 'Vợ', 'Chồng', 'Con', 'Bố', 'Mẹ', 'Anh/Chị/Em', 'Người thuê', 'Khác'];
+const GENDERS = ['Nam', 'Nữ', 'Khác'].map((v) => ({ value: v, label: v }));
 
 /**
- * Chi tiết nhân khẩu của 1 căn hộ: xem, thêm, sửa, xóa.
- * Backend tự tính lại số nhân khẩu, chủ hộ, trạng thái; mỗi lần đổi sẽ gọi onChanged(căn hộ mới).
+ * Chi tiết nhân khẩu của 1 căn hộ: xem, thêm, sửa, xóa (đồng bộ đủ giới tính & tạm trú/tạm vắng).
  */
 function ResidentsModal({ apartmentId, open, onClose, onChanged }) {
   const { message } = App.useApp();
   const [form] = Form.useForm();
+  const watchedStatus = Form.useWatch('status', form);
   const [apartment, setApartment] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [editing, setEditing] = useState(null); // null = đóng form, {} = thêm mới, record = sửa
+  const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -50,15 +51,31 @@ function ResidentsModal({ apartmentId, open, onClose, onChanged }) {
     form.resetFields();
     form.setFieldsValue(
       record
-        ? { ...record, dob: record.dob ? dayjs(record.dob) : null }
-        : { status: 'RESIDENT', relation: apartment?.ownerName ? undefined : 'Chủ hộ' }
+        ? {
+            ...record,
+            dob: record.dob ? dayjs(record.dob) : null,
+            tempRange:
+              record.tempStartDate && record.tempEndDate
+                ? [dayjs(record.tempStartDate), dayjs(record.tempEndDate)]
+                : record.tempStartDate
+                ? [dayjs(record.tempStartDate), null]
+                : null,
+          }
+        : { status: 'RESIDENT', gender: 'Nam', relation: apartment?.ownerName ? undefined : 'Chủ hộ' }
     );
     setEditing(record || {});
   };
 
   const handleSave = async () => {
     const values = await form.validateFields();
-    const body = { ...values, dob: values.dob ? values.dob.format('YYYY-MM-DD') : null };
+    const { tempRange, ...rest } = values;
+    const body = {
+      ...rest,
+      dob: values.dob ? values.dob.format('YYYY-MM-DD') : null,
+      tempStartDate: tempRange?.[0] ? tempRange[0].format('YYYY-MM-DD') : null,
+      tempEndDate: tempRange?.[1] ? tempRange[1].format('YYYY-MM-DD') : null,
+      tempNote: values.tempNote?.trim() || null,
+    };
     setSaving(true);
     try {
       if (editing.id) {
@@ -89,10 +106,21 @@ function ResidentsModal({ apartmentId, open, onClose, onChanged }) {
 
   const columns = [
     { title: 'Họ tên', dataIndex: 'fullName' },
+    { title: 'Giới tính', dataIndex: 'gender', width: 85, render: (v) => v || '-' },
     { title: 'Quan hệ', dataIndex: 'relation' },
     { title: 'Ngày sinh', dataIndex: 'dob', render: formatDate },
     { title: 'CCCD/CMND', dataIndex: 'idCard', render: (value) => value || '-' },
     { title: 'Tình trạng', dataIndex: 'status', render: renderTag(RESIDENT_STATUS) },
+    {
+      title: 'Tạm trú / vắng',
+      key: 'temp',
+      render: (_, r) =>
+        r.status === 'RESIDENT'
+          ? '—'
+          : r.tempStartDate || r.tempEndDate
+          ? `${formatDate(r.tempStartDate) || '?'} – ${formatDate(r.tempEndDate) || '?'}`
+          : 'Chưa ghi nhận',
+    },
     {
       title: 'Thao tác',
       key: 'actions',
@@ -113,13 +141,15 @@ function ResidentsModal({ apartmentId, open, onClose, onChanged }) {
     },
   ];
 
+  const isTemporary = watchedStatus === 'TEMP_RESIDENT' || watchedStatus === 'TEMP_AWAY';
+
   return (
     <Modal
       title={apartment ? `Nhân khẩu căn hộ ${apartment.apartmentCode}` : 'Nhân khẩu'}
       open={open}
       onCancel={onClose}
       footer={<Button onClick={onClose}>Đóng</Button>}
-      width={860}
+      width={940}
     >
       <Flex justify="space-between" align="center" wrap gap="small" style={{ marginBottom: 12 }}>
         <Typography.Text>
@@ -137,11 +167,10 @@ function ResidentsModal({ apartmentId, open, onClose, onChanged }) {
         dataSource={apartment?.residents || []}
         loading={loading}
         pagination={false}
-        scroll={{ x: 700 }}
+        scroll={{ x: 780 }}
         locale={{ emptyText: 'Căn hộ chưa có nhân khẩu' }}
       />
 
-      {/* Đặt trong Modal danh sách để luôn nằm phía trên */}
       <Modal
         title={editing?.id ? 'Sửa nhân khẩu' : 'Thêm nhân khẩu'}
         open={editing !== null}
@@ -157,11 +186,11 @@ function ResidentsModal({ apartmentId, open, onClose, onChanged }) {
             <Input maxLength={100} />
           </Form.Item>
           <Flex gap="middle">
+            <Form.Item name="gender" label="Giới tính" style={{ flex: 1 }}>
+              <Select allowClear options={GENDERS} placeholder="Chọn giới tính" />
+            </Form.Item>
             <Form.Item name="relation" label="Quan hệ" rules={[{ required: true, message: 'Chọn quan hệ' }]} style={{ flex: 1 }}>
               <Select options={RELATIONS.map((value) => ({ value, label: value }))} />
-            </Form.Item>
-            <Form.Item name="status" label="Tình trạng" style={{ flex: 1 }}>
-              <Select options={toOptions(RESIDENT_STATUS)} />
             </Form.Item>
           </Flex>
           <Flex gap="middle">
@@ -181,6 +210,19 @@ function ResidentsModal({ apartmentId, open, onClose, onChanged }) {
               <Input maxLength={12} />
             </Form.Item>
           </Flex>
+          <Form.Item name="status" label="Tình trạng">
+            <Select options={toOptions(RESIDENT_STATUS)} />
+          </Form.Item>
+          {isTemporary && (
+            <>
+              <Form.Item name="tempRange" label="Thời gian tạm trú / tạm vắng">
+                <DatePicker.RangePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
+              </Form.Item>
+              <Form.Item name="tempNote" label="Lý do / Địa chỉ tạm trú hoặc tạm vắng">
+                <Input.TextArea rows={2} maxLength={255} />
+              </Form.Item>
+            </>
+          )}
         </Form>
       </Modal>
     </Modal>
