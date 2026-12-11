@@ -23,8 +23,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByApartmentId(Long apartmentId);
 
-    @Query("SELECT u FROM User u WHERE u.enabled = true AND u.apartment.id IN :apartmentIds AND u.email IS NOT NULL")
-    List<User> findActiveWithEmailByApartmentIds(@Param("apartmentIds") List<Long> apartmentIds);
+    @Query("SELECT u FROM User u WHERE u.enabled = true AND u.apartment.id IN :apartmentIds")
+    List<User> findActiveByApartmentIds(@Param("apartmentIds") List<Long> apartmentIds);
 
     @Query("SELECT u FROM User u LEFT JOIN FETCH u.apartment a WHERE (:role IS NULL OR u.role = :role) "
             + "AND (:enabled IS NULL OR u.enabled = :enabled) "

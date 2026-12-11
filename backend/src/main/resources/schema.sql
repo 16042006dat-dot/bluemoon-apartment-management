@@ -177,3 +177,16 @@ CREATE TABLE IF NOT EXISTS feedbacks (
     INDEX idx_feedbacks_status (status),
     INDEX idx_feedbacks_apartment (apartment_id)
 ) ENGINE = InnoDB;
+
+-- Thông báo trong ứng dụng gửi từ Ban quản trị tới từng tài khoản cư dân.
+CREATE TABLE IF NOT EXISTS notifications (
+    id         BIGINT       NOT NULL AUTO_INCREMENT,
+    user_id    BIGINT       NOT NULL,
+    title      VARCHAR(200) NOT NULL,
+    message    VARCHAR(500) NOT NULL,
+    is_read    BOOLEAN      NOT NULL DEFAULT FALSE,
+    created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_notifications_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    INDEX idx_notifications_user_read (user_id, is_read)
+) ENGINE = InnoDB;

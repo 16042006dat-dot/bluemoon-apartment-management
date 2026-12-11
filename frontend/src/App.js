@@ -182,30 +182,38 @@ function MainLayout() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [alerts, setAlerts] = useState([]);
+  const [unreadNoticeCount, setUnreadNoticeCount] = useState(0);
 
-  useEffect(() => {
-    let active = true;
+  const loadAlerts = () => {
     if (user?.role === 'USER') {
-      axiosClient
-        .get('/user/my-bills')
-        .then((list) => {
-          if (!active) return;
-          const unpaid = list.filter((b) => b.amountDue !== null && b.status !== 'PAID');
-          setAlerts(
-            unpaid.map((b) => ({
-              id: `bill-${b.id}`,
-              title: `${b.feeTypeName} — ${b.feePeriodName}`,
-              desc: `Còn thiếu ${formatMoney(b.remaining)}`,
-              path: '/my-payments',
-            }))
-          );
-        })
-        .catch(() => {});
+      Promise.all([
+        axiosClient.get('/user/my-notifications').catch(() => []),
+        axiosClient.get('/user/my-bills').catch(() => []),
+      ]).then(([notices, list]) => {
+        const unreadNotices = notices.filter((n) => !n.read);
+        setUnreadNoticeCount(unreadNotices.length);
+        const noticeAlerts = unreadNotices.map((n) => ({
+          id: `notice-${n.id}`,
+          title: n.title,
+          desc: n.message,
+          path: '/my-payments',
+          isNotice: true,
+        }));
+        const unpaidAlerts = list
+          .filter((b) => b.status !== 'PAID')
+          .map((b) => ({
+            id: `bill-${b.id}`,
+            title: `${b.feeTypeName} — ${b.feePeriodName}`,
+            desc: b.amountDue == null ? 'Khoản thu chưa đóng' : `Còn thiếu ${formatMoney(b.remaining)}`,
+            path: '/my-payments',
+          }));
+        setAlerts([...noticeAlerts, ...unpaidAlerts]);
+      });
     } else if (user?.role === 'ADMIN') {
+      setUnreadNoticeCount(0);
       axiosClient
         .get('/admin/feedbacks', { params: { status: 'PENDING' } })
         .then((list) => {
-          if (!active) return;
           setAlerts(
             list.map((f) => ({
               id: `fb-${f.id}`,
@@ -217,10 +225,21 @@ function MainLayout() {
         })
         .catch(() => {});
     }
-    return () => {
-      active = false;
-    };
+  };
+
+  useEffect(() => {
+    loadAlerts();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.role, location.pathname]);
+
+  const handleMarkAllRead = async () => {
+    try {
+      await axiosClient.put('/user/my-notifications/read-all');
+      loadAlerts();
+    } catch {
+      // bỏ qua nếu lỗi mạng tạm thời
+    }
+  };
 
   const menuItems = MENUS[user?.role] || [];
   const selectedKey = menuItems.find((item) => location.pathname.startsWith(item.key))?.key;
@@ -282,10 +301,15 @@ function MainLayout() {
   ];
 
   const notificationContent = (
-    <div style={{ width: 300 }}>
-      <Typography.Text strong style={{ display: 'block', marginBottom: 8 }}>
-        Thông báo ({alerts.length})
-      </Typography.Text>
+    <div style={{ width: 320 }}>
+      <Flex justify="space-between" align="center" style={{ marginBottom: 8 }}>
+        <Typography.Text strong>Thông báo ({alerts.length})</Typography.Text>
+        {user?.role === 'USER' && unreadNoticeCount > 0 && (
+          <Button type="link" size="small" style={{ padding: 0 }} onClick={handleMarkAllRead}>
+            Đánh dấu đã đọc
+          </Button>
+        )}
+      </Flex>
       {alerts.length === 0 ? (
         <Typography.Text style={{ fontSize: 12.5, color: 'var(--bm-text-secondary)' }}>
           Không có thông báo mới. Hệ thống đang hoạt động ổn định.
@@ -423,7 +447,7 @@ function MainLayout() {
                 shape="circle"
                 aria-label="Thông báo"
                 icon={
-                  <Badge count={alerts.length} size="small" color="#D4AF37" offset={[-2, 2]}>
+                  <Badge count={alerts.length} size="small" color="#EF4444" offset={[-2, 2]}>
                     <Bell size={18} color="var(--bm-text-secondary)" />
                   </Badge>
                 }

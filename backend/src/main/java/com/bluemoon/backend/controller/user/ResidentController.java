@@ -5,8 +5,10 @@ import com.bluemoon.backend.dto.bill.BillDetail;
 import com.bluemoon.backend.dto.bill.BillSummary;
 import com.bluemoon.backend.dto.feedback.FeedbackCreateRequest;
 import com.bluemoon.backend.dto.feedback.FeedbackSummary;
+import com.bluemoon.backend.dto.notification.NotificationSummary;
 import com.bluemoon.backend.dto.vehicle.VehicleSummary;
 import com.bluemoon.backend.service.FeedbackService;
+import com.bluemoon.backend.service.NotificationService;
 import com.bluemoon.backend.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +26,7 @@ public class ResidentController {
 
     private final UserService userService;
     private final FeedbackService feedbackService;
+    private final NotificationService notificationService;
 
     @GetMapping("/my-apartment")
     public ApartmentDetail myApartment(Authentication authentication) {
@@ -55,5 +58,16 @@ public class ResidentController {
     public FeedbackSummary createFeedback(@Valid @RequestBody FeedbackCreateRequest request,
                                           Authentication authentication) {
         return feedbackService.create(authentication.getName(), request);
+    }
+
+    @GetMapping("/my-notifications")
+    public List<NotificationSummary> myNotifications(Authentication authentication) {
+        return notificationService.getMyNotifications(authentication.getName());
+    }
+
+    @PutMapping("/my-notifications/read-all")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markAllNotificationsRead(Authentication authentication) {
+        notificationService.markAllRead(authentication.getName());
     }
 }

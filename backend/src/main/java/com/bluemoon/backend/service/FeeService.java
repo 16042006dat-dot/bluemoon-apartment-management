@@ -41,6 +41,7 @@ public class FeeService {
     private final VehicleBillingService vehicleBillingService;
     private final BillService billService;
     private final NotificationMailService notificationMailService;
+    private final NotificationService notificationService;
     private final FeeMapper mapper;
     private final ActivityLogService activityLogService;
 
@@ -193,16 +194,19 @@ public class FeeService {
         }
 
         List<Long> aptIds = unpaidBills.stream().map(b -> b.getApartment().getId()).distinct().toList();
-        Map<Long, List<User>> usersByApt = userRepository.findActiveWithEmailByApartmentIds(aptIds).stream()
+        Map<Long, List<User>> usersByApt = userRepository.findActiveByApartmentIds(aptIds).stream()
                 .collect(Collectors.groupingBy(u -> u.getApartment().getId()));
 
         int sent = 0;
+        String title = "Nhắc nộp " + period.getFeeType().getName() + " - " + period.getName();
         String subject = "[BlueMoon] Thông báo nộp " + period.getFeeType().getName() + " - " + period.getName();
         for (Bill bill : unpaidBills) {
             List<User> recipients = usersByApt.getOrDefault(bill.getApartment().getId(), List.of());
             String remainingText = bill.getAmountDue() == null
                     ? "Khoản tự nguyện / theo thông báo"
                     : VehicleBillingService.money(bill.getRemaining());
+            String shortMsg = "Căn hộ " + bill.getApartment().getApartmentCode()
+                    + " còn thiếu " + remainingText + " (hạn " + period.getEndDate() + "). Vui lòng thanh toán sớm.";
             String body = "Kính gửi chủ hộ căn hộ " + bill.getApartment().getApartmentCode() + ",\n\n"
                     + "Ban quản trị chung cư BlueMoon thông báo khoản thu:\n"
                     + "- Loại phí: " + period.getFeeType().getName() + "\n"
@@ -211,13 +215,13 @@ public class FeeService {
                     + "Vui lòng đăng nhập hệ thống BlueMoon để xem chi tiết và thanh toán.\n"
                     + "Trân trọng,\nBan quản trị chung cư BlueMoon";
             for (User u : recipients) {
-                if (notificationMailService.sendBillNotice(u.getEmail(), subject, body)) {
-                    sent++;
-                }
+                notificationService.create(u, title, shortMsg);
+                notificationMailService.sendBillNotice(u.getEmail(), subject, body);
+                sent++;
             }
         }
         activityLogService.recordForUser(actorUsername, "NOTIFY", "PAYMENT",
-                "Gửi " + sent + " email thông báo thu phí đợt " + period.getName());
+                "Gửi " + sent + " thông báo nhắc nợ đợt " + period.getName());
         return Map.of(
                 "notifiedCount", sent,
                 "unpaidCount", unpaidBills.size(),
