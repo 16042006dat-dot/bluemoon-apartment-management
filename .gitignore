@@ -7,28 +7,35 @@
 # Nhưng vẫn giữ file mẫu để người khác biết cần điền gì
 !.env.example
 !**/.env.example
-# Mật khẩu ban đầu của tài khoản mẫu
+# Mật khẩu ban đầu của tài khoản mẫu & các file khóa bảo mật
 tai-khoan-mau*.csv
+*.key
+*.pem
+*.p12
+*.jks
+*secret*
+*credentials*
 
 # ======================= Backend (Spring Boot / Maven) =======================
 backend/target/
 backend/.mvn/
 backend/mvnw
 backend/mvnw.cmd
-*.log
 
-# ======================= Frontend (React) =======================
+# Ignore frontend build files
 frontend/node_modules/
 frontend/build/
-frontend/coverage/
+frontend/.env
 
-# ======================= IDE =======================
+# Ignore IDE files
 .idea/
 *.iml
-*.iws
-*.ipr
 .vscode/
 
-# ======================= Hệ điều hành =======================
+# Ignore OS files
 .DS_Store
 Thumbs.db
+
+# Ignore local secrets & reference archives
+.env
+*.zip
