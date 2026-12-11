@@ -37,6 +37,7 @@ public class FeeService {
     private final VehicleBillingService vehicleBillingService;
     private final BillService billService;
     private final FeeMapper mapper;
+    private final ActivityLogService activityLogService;
 
     // ----------------------------- Loại phí -----------------------------
 
@@ -158,6 +159,7 @@ public class FeeService {
             throw new ConflictException("Không thể xóa đợt thu đã có hộ nộp tiền: " + period.getName());
         }
         softDeleteService.deleteWithBills(period, bills);
+        activityLogService.record("DELETE", "PAYMENT", "Xóa mềm đợt thu " + period.getName());
     }
 
     /** Khôi phục đợt thu và các hóa đơn bị xóa cùng lúc; hóa đơn đã xóa riêng trước đó vẫn giữ trạng thái xóa. */
@@ -169,6 +171,7 @@ public class FeeService {
         List<Bill> bills = billRepository.findByFeePeriodIdAndDeletedAt(id, period.getDeletedAt());
         period.markRestored();
         bills.stream().filter(vehicleBillingService::recalculateForRestore).forEach(Bill::markRestored);
+        activityLogService.record("UPDATE", "PAYMENT", "Khôi phục đợt thu " + period.getName());
         return toDetail(period);
     }
 

@@ -158,3 +158,22 @@ CREATE TABLE IF NOT EXISTS activity_logs (
     PRIMARY KEY (id),
     INDEX idx_activity_logs_created_at (created_at)
 ) ENGINE = InnoDB;
+
+-- Phản ánh / báo sai thông tin từ cư dân gửi Ban quản trị (US13).
+CREATE TABLE IF NOT EXISTS feedbacks (
+    id           BIGINT       NOT NULL AUTO_INCREMENT,
+    apartment_id BIGINT       NOT NULL,
+    username     VARCHAR(50)  NOT NULL,
+    category     VARCHAR(30)  NOT NULL DEFAULT 'RESIDENT_INFO', -- RESIDENT_INFO / BILLING / VEHICLE / OTHER
+    title        VARCHAR(150) NOT NULL,
+    content      VARCHAR(1000) NOT NULL,
+    status       VARCHAR(20)  NOT NULL DEFAULT 'PENDING',       -- PENDING / RESOLVED
+    admin_reply  VARCHAR(500) NULL,
+    resolved_by  VARCHAR(50)  NULL,
+    resolved_at  DATETIME     NULL,
+    created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_feedbacks_apartment FOREIGN KEY (apartment_id) REFERENCES apartments (id) ON DELETE CASCADE,
+    INDEX idx_feedbacks_status (status),
+    INDEX idx_feedbacks_apartment (apartment_id)
+) ENGINE = InnoDB;

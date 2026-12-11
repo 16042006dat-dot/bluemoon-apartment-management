@@ -1,6 +1,7 @@
 package com.bluemoon.backend.service;
 
 import com.bluemoon.backend.dto.apartment.ApartmentDetail;
+import com.bluemoon.backend.dto.bill.BillDetail;
 import com.bluemoon.backend.dto.bill.BillFilter;
 import com.bluemoon.backend.dto.bill.BillSummary;
 import com.bluemoon.backend.dto.user.*;
@@ -34,6 +35,7 @@ public class UserService {
     private final VehicleService vehicleService;
     private final PasswordEncoder passwordEncoder;
     private final UserMapper mapper;
+    private final ActivityLogService activityLogService;
 
     // ----------------------------- Cho ADMIN -----------------------------
 
@@ -60,7 +62,9 @@ public class UserService {
         user.setEnabled(true);
         applyProfile(user, request.fullName(), request.email(), request.apartmentId());
         user.setPassword(passwordEncoder.encode(request.password()));
-        return mapper.toDetail(userRepository.save(user));
+        User saved = userRepository.save(user);
+        activityLogService.record("CREATE", "USER", "Tạo tài khoản " + saved.getUsername() + " (" + saved.getRole() + ")");
+        return mapper.toDetail(saved);
     }
 
     @Transactional
@@ -78,6 +82,8 @@ public class UserService {
             throw new BadRequestException("Không thể tự khóa tài khoản đang đăng nhập");
         }
         user.setEnabled(enabled);
+        activityLogService.recordForUser(currentUsername, "UPDATE", "USER",
+                (enabled ? "Mở khóa / duyệt" : "Khóa") + " tài khoản " + user.getUsername());
         return mapper.toSummary(user);
     }
 
@@ -105,6 +111,7 @@ public class UserService {
             throw new BadRequestException("Mật khẩu mới phải khác mật khẩu hiện tại");
         }
         user.setPassword(passwordEncoder.encode(newPassword));
+        activityLogService.recordForUser(username, "CHANGE_PASSWORD", "AUTH", "Đổi mật khẩu tài khoản");
     }
 
     // ----------------------------- Cho USER (cư dân) -----------------------------
@@ -117,6 +124,17 @@ public class UserService {
     @Transactional(readOnly = true)
     public List<BillSummary> getMyBills(String username) {
         return billService.findAll(new BillFilter(null, myApartmentId(username), null, false));
+    }
+
+    /** Chi tiết lịch sử nộp tiền của 1 hóa đơn thuộc đúng căn hộ của cư dân đang đăng nhập. */
+    @Transactional(readOnly = true)
+    public BillDetail getMyBillDetail(String username, Long billId) {
+        Long aptId = myApartmentId(username);
+        BillDetail detail = billService.getDetail(billId);
+        if (!aptId.equals(detail.bill().apartmentId()) || detail.bill().deletedAt() != null) {
+            throw new NotFoundException("Không tìm thấy hóa đơn id=" + billId);
+        }
+        return detail;
     }
 
     @Transactional(readOnly = true)

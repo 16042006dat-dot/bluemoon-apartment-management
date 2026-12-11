@@ -34,6 +34,7 @@ public class VehicleService {
     private final VehicleBillingService vehicleBillingService;
     private final SoftDeleteService softDeleteService;
     private final VehicleMapper mapper;
+    private final ActivityLogService activityLogService;
 
     @Transactional(readOnly = true)
     public List<VehicleSummary> findAll(VehicleFilter filter) {
@@ -61,6 +62,8 @@ public class VehicleService {
                 request.brand(), request.active());
         vehicleRepository.save(vehicle);
         vehicleBillingService.onCreated(vehicle);
+        activityLogService.record("CREATE", "VEHICLE",
+                "Đăng ký xe " + vehicle.getLicensePlate() + " cho căn hộ " + vehicle.getApartment().getApartmentCode());
         return toDetail(vehicle);
     }
 
@@ -71,6 +74,8 @@ public class VehicleService {
         apply(vehicle, request.apartmentId(), request.licensePlate(), request.vehicleType(),
                 request.brand(), request.active());
         vehicleBillingService.onUpdated(before, vehicle);
+        activityLogService.record("UPDATE", "VEHICLE",
+                "Cập nhật xe " + vehicle.getLicensePlate() + " (căn hộ " + vehicle.getApartment().getApartmentCode() + ")");
         return toDetail(vehicle);
     }
 
@@ -80,6 +85,8 @@ public class VehicleService {
         VehicleBillingService.Charge before = VehicleBillingService.Charge.of(vehicle);
         softDeleteService.delete(vehicle);
         vehicleBillingService.onDeleted(before, vehicle.getLicensePlate());
+        activityLogService.record("DELETE", "VEHICLE",
+                "Xóa mềm xe " + vehicle.getLicensePlate() + " (căn hộ " + vehicle.getApartment().getApartmentCode() + ")");
     }
 
     /** Khôi phục xe đã xóa; nếu xe đang gửi thì hóa đơn của đợt đang mở được tính lại như khi thêm xe. */
@@ -92,6 +99,7 @@ public class VehicleService {
         }
         vehicle.markRestored();
         vehicleBillingService.onCreated(vehicle);
+        activityLogService.record("UPDATE", "VEHICLE", "Khôi phục xe " + vehicle.getLicensePlate());
         return toDetail(vehicle);
     }
 

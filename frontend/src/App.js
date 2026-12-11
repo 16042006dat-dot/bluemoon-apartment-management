@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import {
   App as AntApp,
@@ -29,6 +29,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu as MenuIcon,
+  MessageSquareText,
   ReceiptText,
   ShieldCheck,
   User as UserIcon,
@@ -37,18 +38,20 @@ import {
 import viVN from 'antd/locale/vi_VN';
 import dayjs from 'dayjs';
 import 'dayjs/locale/vi';
+import axiosClient from './api/axiosClient';
 import BlueMoonEmpty from './components/BlueMoonEmpty';
 import BlueMoonLoading from './components/BlueMoonLoading';
 import BlueMoonLogo from './components/BlueMoonLogo';
 import ChangePasswordModal from './components/ChangePasswordModal';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ROLES } from './utils/constants';
+import { formatMoney } from './utils/format';
 import ActivityLogs from './pages/ActivityLogs';
 import Apartments from './pages/Apartments';
-import Dashboard from './pages/Dashboard';
 import FeePeriodDetail from './pages/FeePeriodDetail';
 import FeePeriods from './pages/FeePeriods';
 import FeeTypes from './pages/FeeTypes';
+import Feedbacks from './pages/Feedbacks';
 import ForgotPassword from './pages/ForgotPassword';
 import Login, { homePathFor } from './pages/Login';
 import MyPayments from './pages/MyPayments';
@@ -59,6 +62,7 @@ import Vehicles from './pages/Vehicles';
 
 dayjs.locale('vi');
 
+const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Statistics = lazy(() => import('./pages/Statistics'));
 
 const { Header, Sider, Content } = Layout;
@@ -96,6 +100,7 @@ const MENUS = {
     { key: '/residents', icon: navIcon(UsersIcon), label: 'Nhân khẩu' },
     { key: '/vehicles', icon: navIcon(Car), label: 'Xe gửi' },
     ...FEE_MENU,
+    { key: '/feedbacks', icon: navIcon(MessageSquareText), label: 'Phản ánh' },
     { key: '/users', icon: navIcon(ShieldCheck), label: 'Tài khoản' },
     { key: '/activity-logs', icon: navIcon(History), label: 'Nhật ký' },
   ],
@@ -111,6 +116,7 @@ const PAGE_META = {
   '/fee-types': { title: 'Danh mục loại phí', crumb: 'Loại phí' },
   '/fee-periods': { title: 'Quản lý đợt thu', crumb: 'Đợt thu' },
   '/statistics': { title: 'Thống kê & Báo cáo', crumb: 'Thống kê' },
+  '/feedbacks': { title: 'Phản ánh cư dân', crumb: 'Phản ánh' },
   '/users': { title: 'Quản lý tài khoản', crumb: 'Tài khoản' },
   '/activity-logs': { title: 'Nhật ký thao tác', crumb: 'Nhật ký' },
   '/my-payments': { title: 'Căn hộ của tôi', crumb: 'Căn hộ của tôi' },
@@ -148,6 +154,46 @@ function MainLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [alerts, setAlerts] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    if (user?.role === 'USER') {
+      axiosClient
+        .get('/user/my-bills')
+        .then((list) => {
+          if (!active) return;
+          const unpaid = list.filter((b) => b.amountDue !== null && b.status !== 'PAID');
+          setAlerts(
+            unpaid.map((b) => ({
+              id: `bill-${b.id}`,
+              title: `${b.feeTypeName} — ${b.feePeriodName}`,
+              desc: `Còn thiếu ${formatMoney(b.remaining)}`,
+              path: '/my-payments',
+            }))
+          );
+        })
+        .catch(() => {});
+    } else if (user?.role === 'ADMIN') {
+      axiosClient
+        .get('/admin/feedbacks', { params: { status: 'PENDING' } })
+        .then((list) => {
+          if (!active) return;
+          setAlerts(
+            list.map((f) => ({
+              id: `fb-${f.id}`,
+              title: `Căn ${f.apartmentCode}: ${f.title}`,
+              desc: 'Phản ánh mới đang chờ Ban quản trị xử lý',
+              path: '/feedbacks',
+            }))
+          );
+        })
+        .catch(() => {});
+    }
+    return () => {
+      active = false;
+    };
+  }, [user?.role, location.pathname]);
 
   const menuItems = MENUS[user?.role] || [];
   const selectedKey = menuItems.find((item) => location.pathname.startsWith(item.key))?.key;
@@ -203,25 +249,36 @@ function MainLayout() {
   ];
 
   const notificationContent = (
-    <div style={{ width: 280 }}>
+    <div style={{ width: 300 }}>
       <Typography.Text strong style={{ display: 'block', marginBottom: 8 }}>
-        Thông báo hệ thống
+        Thông báo ({alerts.length})
       </Typography.Text>
-      <Flex vertical gap={8}>
-        <div style={{ padding: '8px 10px', borderRadius: 10, background: '#F7F9FC', border: '1px solid #E7EDF5' }}>
-          <Typography.Text strong style={{ fontSize: 12.5, display: 'block' }}>
-            BlueMoon Smart Living
-          </Typography.Text>
-          <Typography.Text style={{ fontSize: 12, color: '#8190A5' }}>
-            Hệ thống đang hoạt động ổn định. Kiểm tra công nợ và nhật ký thao tác trong mục Tổng quan.
-          </Typography.Text>
-        </div>
-        {user?.role === 'ADMIN' && (
-          <Button type="link" size="small" style={{ padding: 0, alignSelf: 'flex-start' }} onClick={() => navigate('/activity-logs')}>
-            Xem nhật ký hoạt động →
-          </Button>
-        )}
-      </Flex>
+      {alerts.length === 0 ? (
+        <Typography.Text style={{ fontSize: 12.5, color: '#5C677D' }}>
+          Không có thông báo mới. Hệ thống đang hoạt động ổn định.
+        </Typography.Text>
+      ) : (
+        <Flex vertical gap={8} style={{ maxHeight: 260, overflowY: 'auto' }}>
+          {alerts.slice(0, 6).map((a) => (
+            <div
+              key={a.id}
+              onClick={() => navigate(a.path)}
+              style={{
+                padding: '8px 10px',
+                borderRadius: 10,
+                background: '#FDF8EE',
+                border: '1px solid rgba(212, 175, 55, 0.35)',
+                cursor: 'pointer',
+              }}
+            >
+              <Typography.Text strong style={{ fontSize: 12.5, display: 'block', color: '#14213D' }}>
+                {a.title}
+              </Typography.Text>
+              <Typography.Text style={{ fontSize: 12, color: '#5C677D' }}>{a.desc}</Typography.Text>
+            </div>
+          ))}
+        </Flex>
+      )}
     </div>
   );
 
@@ -317,7 +374,7 @@ function MainLayout() {
                 shape="circle"
                 aria-label="Thông báo"
                 icon={
-                  <Badge dot color="#D4AF37" offset={[-2, 2]}>
+                  <Badge count={alerts.length} size="small" color="#D4AF37" offset={[-2, 2]}>
                     <Bell size={18} color="#5C677D" />
                   </Badge>
                 }
@@ -392,6 +449,7 @@ function App() {
                   <Route path="/apartments" element={<Apartments />} />
                   <Route path="/residents" element={<Residents />} />
                   <Route path="/vehicles" element={<Vehicles />} />
+                  <Route path="/feedbacks" element={<Feedbacks />} />
                   <Route path="/users" element={<Users />} />
                   <Route path="/activity-logs" element={<ActivityLogs />} />
                 </Route>

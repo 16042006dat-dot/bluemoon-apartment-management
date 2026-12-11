@@ -61,7 +61,7 @@ Copy-Item .env.example .env
 ```
 Mở `.env` và điền tối thiểu:
 - `JWT_SECRET`: chuỗi ngẫu nhiên dài ít nhất 32 ký tự.
-- `ADMIN_PASSWORD`: mật khẩu cho tài khoản `admin` mặc định.
+- Tài khoản Admin mặc định dùng để chấm bài / test nhanh: **`admin`** / **`Admin123456`** (email: `admin@bluemoon.vn`, có thể đổi trong `.env`).
 - *(Tùy chọn)* `MAIL_USERNAME` và `MAIL_PASSWORD` (Gmail App Password 16 ký tự) để gửi OTP thật; nếu để trống, mã OTP sẽ in ra console log của Backend.
 
 ### Bước 3: Khởi động Database (MySQL 8.0)

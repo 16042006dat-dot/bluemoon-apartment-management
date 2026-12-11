@@ -32,6 +32,7 @@ public class ApartmentService {
     private final UserRepository userRepository;
     private final VehicleRepository vehicleRepository;
     private final ApartmentMapper mapper;
+    private final ActivityLogService activityLogService;
 
     @Transactional(readOnly = true)
     public List<ApartmentSummary> findAll(ApartmentFilter filter) {
@@ -55,7 +56,9 @@ public class ApartmentService {
         Apartment apartment = mapper.toEntity(request);
         apartment.setApartmentCode(availableCode(request.apartmentCode(), null));
         apartment.setPhoneNumber(SearchUtil.trimToNull(request.phoneNumber()));
-        return mapper.toDetail(apartmentRepository.save(apartment), List.of());
+        Apartment saved = apartmentRepository.save(apartment);
+        activityLogService.record("CREATE", "APARTMENT", "Thêm căn hộ " + saved.getApartmentCode());
+        return mapper.toDetail(saved, List.of());
     }
 
     @Transactional
@@ -65,6 +68,7 @@ public class ApartmentService {
         mapper.update(request, apartment);
         apartment.setApartmentCode(code);
         apartment.setPhoneNumber(SearchUtil.trimToNull(request.phoneNumber()));
+        activityLogService.record("UPDATE", "APARTMENT", "Cập nhật căn hộ " + code);
         return getDetail(id);
     }
 
@@ -81,6 +85,7 @@ public class ApartmentService {
             throw new ConflictException("Không thể xóa căn hộ đã đăng ký xe (kể cả xe đã xóa): " + apartment.getApartmentCode());
         }
         apartmentRepository.delete(apartment);
+        activityLogService.record("DELETE", "APARTMENT", "Xóa căn hộ " + apartment.getApartmentCode());
     }
 
     /** Chuẩn hóa mã căn hộ và kiểm tra chưa bị căn khác dùng. */

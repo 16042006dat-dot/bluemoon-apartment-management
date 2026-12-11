@@ -49,6 +49,7 @@ public class ResidentService {
     public ResidentDetail create(ResidentCreateRequest request) {
         Resident resident = mapper.toEntity(request, apartmentService.findEntity(request.apartmentId()));
         normalizeTemporaryStay(resident);
+        ensureUniqueIdCard(resident.getIdCard(), null);
         residentRepository.save(resident);
         syncApartment(resident.getApartment());
         activityLogService.record("CREATE", "RESIDENT",
@@ -61,6 +62,7 @@ public class ResidentService {
         Resident resident = findEntity(id);
         mapper.update(request, resident);
         normalizeTemporaryStay(resident);
+        ensureUniqueIdCard(resident.getIdCard(), id);
         syncApartment(resident.getApartment());
         activityLogService.record("UPDATE", "RESIDENT",
                 "Cập nhật nhân khẩu " + resident.getFullName() + " (" + resident.getStatus().getLabel()
@@ -90,6 +92,18 @@ public class ResidentService {
                 ? "bao-cao-nhan-khau-" + status.name().toLowerCase() + ".xlsx"
                 : "bao-cao-nhan-khau.xlsx";
         return new StatisticsService.ExcelFile(fileName, ExcelExportUtil.exportResidentReport(scope, residents));
+    }
+
+    private void ensureUniqueIdCard(String idCard, Long currentId) {
+        if (idCard == null || idCard.isBlank()) {
+            return;
+        }
+        boolean duplicate = currentId == null
+                ? residentRepository.existsByIdCard(idCard)
+                : residentRepository.existsByIdCardAndIdNot(idCard, currentId);
+        if (duplicate) {
+            throw new ConflictException("Số CCCD/CMND đã tồn tại trong hệ thống: " + idCard);
+        }
     }
 
     private static void normalizeTemporaryStay(Resident resident) {
