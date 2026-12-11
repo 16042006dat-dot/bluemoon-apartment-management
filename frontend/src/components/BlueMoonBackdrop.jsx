@@ -2,59 +2,47 @@ import { useEffect, useState } from 'react';
 
 const SKY_PHASES = [
   {
-    key: 'morning',
-    sky: 'linear-gradient(180deg, #164E87 0%, #2E7BBF 38%, #6BB2E4 74%, #B5DBF4 100%)',
-    aura: 'radial-gradient(circle, rgba(255, 250, 215, 0.72) 0%, rgba(253, 224, 130, 0.32) 40%, transparent 72%)',
-    sunOpacity: 0.95,
-    sunTop: '11%',
-    sunRight: '18%',
-    sunGradient: 'radial-gradient(circle, #FFFDF0 0%, #FDE68A 45%, rgba(251, 191, 36, 0.25) 75%, transparent 100%)',
-    cloudFill: '#FFFFFF',
-    cloudOpacity: 0.74,
-    starOpacity: 0,
-    windowOpacity: 0.14,
-    lampOpacity: 0.16,
-    headlightOpacity: 0.22,
-    waterTop: '#235B8C',
-    waterBottom: '#0C2540',
-    towerBackTop: '#244A73',
-    towerBackBottom: '#0E243D',
-    towerFrontTop: '#1D4168',
-    towerFrontBottom: '#0A1D33',
-  },
-  {
-    key: 'afternoon',
-    sky: 'linear-gradient(180deg, #1E1B4B 0%, #5E2B60 34%, #BC563D 68%, #F0A35E 100%)',
-    aura: 'radial-gradient(circle, rgba(253, 186, 116, 0.56) 0%, rgba(234, 88, 12, 0.28) 45%, transparent 72%)',
-    sunOpacity: 0.9,
-    sunTop: '34%',
-    sunRight: '14%',
-    sunGradient: 'radial-gradient(circle, #FEF3C7 0%, #FB923C 52%, rgba(234, 88, 12, 0.22) 78%, transparent 100%)',
+    key: 'dusk',
+    sky: 'linear-gradient(180deg, #1B1845 0%, #4E2759 38%, #9D4843 74%, #D98555 100%)',
+    aura: 'radial-gradient(circle, rgba(243, 229, 171, 0.24) 0%, rgba(234, 138, 92, 0.16) 45%, transparent 72%)',
     cloudFill: '#FDE2C4',
-    cloudOpacity: 0.6,
-    starOpacity: 0.35,
-    windowOpacity: 0.58,
-    lampOpacity: 0.65,
-    headlightOpacity: 0.65,
-    waterTop: '#4A2B45',
-    waterBottom: '#140E21',
+    cloudOpacity: 0.56,
+    starOpacity: 0.28,
+    windowOpacity: 0.48,
+    lampOpacity: 0.52,
+    headlightOpacity: 0.55,
+    waterTop: '#3E2542',
+    waterBottom: '#130D20',
     towerBackTop: '#2B2046',
     towerBackBottom: '#100C22',
     towerFrontTop: '#231A3C',
     towerFrontBottom: '#0B091A',
   },
   {
+    key: 'twilight',
+    sky: 'linear-gradient(180deg, #0C1F40 0%, #173A6E 42%, #28568C 76%, #4172A4 100%)',
+    aura: 'radial-gradient(circle, rgba(147, 197, 253, 0.24) 0%, rgba(212, 175, 55, 0.14) 44%, transparent 72%)',
+    cloudFill: '#DCE8F5',
+    cloudOpacity: 0.4,
+    starOpacity: 0.65,
+    windowOpacity: 0.72,
+    lampOpacity: 0.78,
+    headlightOpacity: 0.78,
+    waterTop: '#16355C',
+    waterBottom: '#08182E',
+    towerBackTop: '#18375E',
+    towerBackBottom: '#091A30',
+    towerFrontTop: '#132E50',
+    towerFrontBottom: '#061224',
+  },
+  {
     key: 'night',
     sky: 'radial-gradient(circle at 76% 22%, #15345E 0%, #0B1E38 44%, #061121 80%, #030A14 100%)',
     aura: 'radial-gradient(circle, rgba(212, 175, 55, 0.22) 0%, rgba(147, 197, 253, 0.14) 44%, transparent 72%)',
-    sunOpacity: 0,
-    sunTop: '48%',
-    sunRight: '12%',
-    sunGradient: 'radial-gradient(circle, transparent 0%, transparent 100%)',
     cloudFill: '#CBD5E1',
     cloudOpacity: 0.22,
     starOpacity: 1,
-    windowOpacity: 0.88,
+    windowOpacity: 0.92,
     lampOpacity: 1,
     headlightOpacity: 1,
     waterTop: '#0B1E38',
@@ -147,7 +135,7 @@ function BlueMoonBackdrop() {
         />
       ))}
 
-      {/* Dynamic celestial aura */}
+      {/* Dynamic moonlight aura */}
       <div
         style={{
           position: 'absolute',
@@ -160,21 +148,6 @@ function BlueMoonBackdrop() {
           borderRadius: '50%',
           background: phase.aura,
           transition: 'background 2.8s ease-in-out',
-        }}
-      />
-
-      {/* Rising / Setting Sun Orb (visible in Morning & Afternoon) */}
-      <div
-        style={{
-          position: 'absolute',
-          top: phase.sunTop,
-          right: phase.sunRight,
-          width: 170,
-          height: 170,
-          borderRadius: '50%',
-          background: phase.sunGradient,
-          opacity: phase.sunOpacity,
-          transition: 'opacity 2.8s ease-in-out, top 2.8s ease-in-out, right 2.8s ease-in-out',
         }}
       />
 

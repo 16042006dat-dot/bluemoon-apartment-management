@@ -2,41 +2,32 @@ import { useEffect, useState } from 'react';
 
 const BANNER_PHASES = [
   {
-    key: 'morning',
-    sky: 'linear-gradient(120deg, #0D3B66 0%, #1B5E91 44%, #3B8CC9 78%, #77BCE8 100%)',
-    sunOpacity: 0.92,
-    sunColor: 'radial-gradient(circle, rgba(255, 249, 214, 0.95) 0%, rgba(253, 224, 130, 0.42) 45%, transparent 72%)',
-    sunTop: '8%',
-    cloudFill: '#FFFFFF',
-    cloudOpacity: 0.58,
-    starOpacity: 0,
-    windowOpacity: 0.22,
-    buildingTint: '#14385F',
-    buildingFront: '#1A4675',
-  },
-  {
-    key: 'afternoon',
-    sky: 'linear-gradient(120deg, #1E1B4B 0%, #5B2A5E 40%, #B4533C 74%, #E89954 100%)',
-    sunOpacity: 0.88,
-    sunColor: 'radial-gradient(circle, rgba(255, 237, 179, 0.92) 0%, rgba(249, 115, 22, 0.45) 48%, transparent 74%)',
-    sunTop: '28%',
+    key: 'dusk',
+    sky: 'linear-gradient(120deg, #1B1845 0%, #4E2759 42%, #9B4843 76%, #D68456 100%)',
     cloudFill: '#FDE2C4',
-    cloudOpacity: 0.48,
-    starOpacity: 0.35,
-    windowOpacity: 0.62,
+    cloudOpacity: 0.46,
+    starOpacity: 0.3,
+    windowOpacity: 0.52,
     buildingTint: '#231D42',
     buildingFront: '#2E234D',
   },
   {
+    key: 'twilight',
+    sky: 'linear-gradient(120deg, #0C1F40 0%, #163A6C 46%, #28578E 80%, #3E6FA2 100%)',
+    cloudFill: '#DCE8F5',
+    cloudOpacity: 0.36,
+    starOpacity: 0.65,
+    windowOpacity: 0.74,
+    buildingTint: '#143359',
+    buildingFront: '#1A406E',
+  },
+  {
     key: 'night',
     sky: 'linear-gradient(120deg, #050F1F 0%, #0A1E3A 50%, #112D54 85%, #183E70 100%)',
-    sunOpacity: 0,
-    sunColor: 'radial-gradient(circle, rgba(243, 229, 171, 0.25) 0%, transparent 70%)',
-    sunTop: '14%',
     cloudFill: '#CBD5E1',
-    cloudOpacity: 0.2,
+    cloudOpacity: 0.22,
     starOpacity: 1,
-    windowOpacity: 0.92,
+    windowOpacity: 0.94,
     buildingTint: '#0B1E38',
     buildingFront: '#102A4C',
   },
@@ -103,31 +94,16 @@ function DynamicSkyBannerBackdrop() {
         />
       ))}
 
-      {/* Subtle left readability vignette so text stays crisp in morning/afternoon/night */}
+      {/* Subtle left readability vignette so text stays crisp in dusk/twilight/night */}
       <div
         style={{
           position: 'absolute',
           inset: 0,
-          background: 'linear-gradient(90deg, rgba(6, 17, 33, 0.52) 0%, rgba(6, 17, 33, 0.22) 52%, transparent 100%)',
+          background: 'linear-gradient(90deg, rgba(6, 17, 33, 0.5) 0%, rgba(6, 17, 33, 0.2) 52%, transparent 100%)',
         }}
       />
 
-      {/* Morning / Sunset Sun Glow */}
-      <div
-        style={{
-          position: 'absolute',
-          right: '24%',
-          top: phase.sunTop,
-          width: 170,
-          height: 170,
-          borderRadius: '50%',
-          background: phase.sunColor,
-          opacity: phase.sunOpacity,
-          transition: 'opacity 2.6s ease-in-out, top 2.6s ease-in-out, background 2.6s ease-in-out',
-        }}
-      />
-
-      {/* Twinkling stars (fade in at sunset & night) */}
+      {/* Twinkling stars (fade in smoothly from dusk to night) */}
       <div style={{ position: 'absolute', inset: 0, opacity: phase.starOpacity, transition: 'opacity 2.4s ease-in-out' }}>
         {BANNER_STARS.map(([left, top, size], i) => (
           <span
