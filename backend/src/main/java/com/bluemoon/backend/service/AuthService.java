@@ -37,6 +37,7 @@ public class AuthService {
     private final OtpService otpService;
     private final JwtUtils jwtUtils;
     private final UserMapper mapper;
+    private final ActivityLogService activityLogService;
 
     @Transactional(readOnly = true)
     public LoginResponse login(LoginRequest request) {
@@ -111,6 +112,8 @@ public class AuthService {
         User user = findByEmail(request.email());
         otpService.verifyOtp(user.getEmail(), request.otp());
         user.setPassword(passwordEncoder.encode(request.newPassword()));
+        activityLogService.recordForUser(user.getUsername(), "RESET_PASSWORD", "AUTH",
+                "Đặt lại mật khẩu qua OTP email");
     }
 
     private User findByEmail(String rawEmail) {
