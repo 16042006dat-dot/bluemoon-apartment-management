@@ -1,5 +1,3 @@
-version: '3.8'
-
 # Bảng do Backend tự tạo khi khởi động (backend/src/main/resources/schema.sql)
 services:
   db:

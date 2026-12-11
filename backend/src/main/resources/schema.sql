@@ -24,14 +24,18 @@ CREATE TABLE IF NOT EXISTS apartments (
 
 -- Nhân khẩu: mọi người sống trong căn hộ, kể cả người không có tài khoản.
 CREATE TABLE IF NOT EXISTS residents (
-    id           BIGINT       NOT NULL AUTO_INCREMENT,
-    apartment_id BIGINT       NOT NULL,
-    full_name    VARCHAR(100) NOT NULL,
-    dob          DATE         NULL,
-    id_card      VARCHAR(20)  NULL,                        -- CCCD/CMND
-    relation     VARCHAR(30)  NOT NULL,                    -- Chủ hộ, Vợ, Chồng, Con...
-    status       VARCHAR(20)  NOT NULL DEFAULT 'RESIDENT', -- RESIDENT / TEMP_AWAY / TEMP_RESIDENT
-    created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    id              BIGINT       NOT NULL AUTO_INCREMENT,
+    apartment_id    BIGINT       NOT NULL,
+    full_name       VARCHAR(100) NOT NULL,
+    gender          VARCHAR(10)  NULL,
+    dob             DATE         NULL,
+    id_card         VARCHAR(20)  NULL,                        -- CCCD/CMND
+    relation        VARCHAR(30)  NOT NULL,                    -- Chủ hộ, Vợ, Chồng, Con...
+    status          VARCHAR(20)  NOT NULL DEFAULT 'RESIDENT', -- RESIDENT / TEMP_AWAY / TEMP_RESIDENT
+    temp_start_date DATE         NULL,
+    temp_end_date   DATE         NULL,
+    temp_note       VARCHAR(255) NULL,
+    created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     CONSTRAINT fk_residents_apartment FOREIGN KEY (apartment_id) REFERENCES apartments (id) ON DELETE CASCADE
 ) ENGINE = InnoDB;
@@ -141,4 +145,48 @@ CREATE TABLE IF NOT EXISTS payments (
     PRIMARY KEY (id),
     CONSTRAINT fk_payments_bill FOREIGN KEY (bill_id) REFERENCES bills (id),
     CONSTRAINT fk_payments_collector FOREIGN KEY (collector_id) REFERENCES users (id)
+) ENGINE = InnoDB;
+
+-- Nhật ký thao tác hệ thống.
+CREATE TABLE IF NOT EXISTS activity_logs (
+    id          BIGINT       NOT NULL AUTO_INCREMENT,
+    username    VARCHAR(50)  NOT NULL,
+    action      VARCHAR(50)  NOT NULL,
+    target_type VARCHAR(50)  NOT NULL,
+    description VARCHAR(255) NOT NULL,
+    created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    INDEX idx_activity_logs_created_at (created_at)
+) ENGINE = InnoDB;
+
+-- Phản ánh và yêu cầu chỉnh sửa thông tin từ cư dân gửi Ban quản trị.
+CREATE TABLE IF NOT EXISTS feedbacks (
+    id           BIGINT       NOT NULL AUTO_INCREMENT,
+    apartment_id BIGINT       NOT NULL,
+    username     VARCHAR(50)  NOT NULL,
+    category     VARCHAR(30)  NOT NULL DEFAULT 'RESIDENT_INFO', -- RESIDENT_INFO / BILLING / VEHICLE / OTHER
+    title        VARCHAR(150) NOT NULL,
+    content      VARCHAR(1000) NOT NULL,
+    status       VARCHAR(20)  NOT NULL DEFAULT 'PENDING',       -- PENDING / RESOLVED
+    admin_reply  VARCHAR(500) NULL,
+    resolved_by  VARCHAR(50)  NULL,
+    resolved_at  DATETIME     NULL,
+    created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_feedbacks_apartment FOREIGN KEY (apartment_id) REFERENCES apartments (id) ON DELETE CASCADE,
+    INDEX idx_feedbacks_status (status),
+    INDEX idx_feedbacks_apartment (apartment_id)
+) ENGINE = InnoDB;
+
+-- Thông báo trong ứng dụng gửi từ Ban quản trị tới từng tài khoản cư dân.
+CREATE TABLE IF NOT EXISTS notifications (
+    id         BIGINT       NOT NULL AUTO_INCREMENT,
+    user_id    BIGINT       NOT NULL,
+    title      VARCHAR(200) NOT NULL,
+    message    VARCHAR(500) NOT NULL,
+    is_read    BOOLEAN      NOT NULL DEFAULT FALSE,
+    created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_notifications_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    INDEX idx_notifications_user_read (user_id, is_read)
 ) ENGINE = InnoDB;
