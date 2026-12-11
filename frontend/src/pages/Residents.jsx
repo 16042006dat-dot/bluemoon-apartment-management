@@ -241,7 +241,7 @@ function Residents() {
             >
               {initials}
             </Avatar>
-            <Typography.Text strong style={{ color: '#172B4D' }}>
+            <Typography.Text strong style={{ color: 'var(--bm-text-primary)' }}>
               {name}
             </Typography.Text>
           </Flex>

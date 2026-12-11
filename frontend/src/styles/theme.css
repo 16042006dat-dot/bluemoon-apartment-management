@@ -19,17 +19,19 @@
 
   /* Warm Alabaster & Pearl Light Surfaces */
   --bm-canvas-bg: #FAF8F5;
-  --bm-card-bg: rgba(255, 255, 255, 0.9);
-  --bm-header-bg: rgba(255, 255, 255, 0.88);
+  --bm-card-bg: rgba(255, 255, 255, 0.94);
+  --bm-header-bg: rgba(255, 255, 255, 0.9);
   --bm-icon-cream: #FDF8EE;
   --bm-table-header: #F6F2EA;
   --bm-table-row-border: #F3EFE7;
   --bm-table-row-hover: #FDFBF6;
   --bm-border: rgba(212, 175, 55, 0.28);
-  --bm-dot-color: rgba(20, 33, 61, 0.065);
-  --bm-aurora-a: rgba(212, 175, 55, 0.16);
-  --bm-aurora-b: rgba(59, 130, 246, 0.11);
-  --bm-quick-bg: rgba(255, 255, 255, 0.92);
+  --bm-orbit-stroke: rgba(197, 160, 89, 0.34);
+  --bm-orbit-stroke-soft: rgba(197, 160, 89, 0.2);
+  --bm-dust-color: #C5A059;
+  --bm-aurora-a: rgba(212, 175, 55, 0.14);
+  --bm-aurora-b: rgba(59, 130, 246, 0.08);
+  --bm-quick-bg: rgba(255, 255, 255, 0.94);
   --bm-quick-hover-text: #8A6212;
   --bm-role-accent: #8A6212;
 
@@ -57,26 +59,28 @@
 
 /* ---------------- Midnight Moonlight Dark Theme ---------------- */
 [data-theme='dark'] {
-  --bm-canvas-bg: #050E1C;
-  --bm-card-bg: rgba(12, 27, 49, 0.86);
-  --bm-header-bg: rgba(8, 20, 38, 0.86);
-  --bm-icon-cream: rgba(212, 175, 55, 0.14);
-  --bm-table-header: rgba(16, 36, 66, 0.92);
-  --bm-table-row-border: rgba(212, 175, 55, 0.12);
-  --bm-table-row-hover: rgba(212, 175, 55, 0.08);
-  --bm-border: rgba(212, 175, 55, 0.28);
-  --bm-gold-border: rgba(212, 175, 55, 0.28);
-  --bm-gold-border-strong: rgba(229, 193, 88, 0.62);
-  --bm-text-primary: #F1F5F9;
-  --bm-text-secondary: #94A3B8;
-  --bm-dot-color: rgba(243, 229, 171, 0.08);
-  --bm-aurora-a: rgba(212, 175, 55, 0.16);
-  --bm-aurora-b: rgba(56, 189, 248, 0.16);
-  --bm-card-shadow: 0 12px 32px -4px rgba(2, 6, 16, 0.5), 0 1px 3px rgba(0, 0, 0, 0.35);
-  --bm-card-shadow-hover: 0 16px 36px -4px rgba(2, 6, 16, 0.65), 0 0 0 1px rgba(229, 193, 88, 0.55);
-  --bm-quick-bg: rgba(15, 32, 58, 0.88);
+  --bm-canvas-bg: #06101F;
+  --bm-card-bg: rgba(13, 29, 53, 0.94);
+  --bm-header-bg: rgba(8, 20, 38, 0.92);
+  --bm-icon-cream: rgba(212, 175, 55, 0.16);
+  --bm-table-header: rgba(18, 41, 74, 0.96);
+  --bm-table-row-border: rgba(212, 175, 55, 0.15);
+  --bm-table-row-hover: rgba(212, 175, 55, 0.1);
+  --bm-border: rgba(212, 175, 55, 0.3);
+  --bm-gold-border: rgba(212, 175, 55, 0.3);
+  --bm-gold-border-strong: rgba(229, 193, 88, 0.65);
+  --bm-text-primary: #F8FAFC;
+  --bm-text-secondary: #CBD5E1;
+  --bm-orbit-stroke: rgba(243, 229, 171, 0.26);
+  --bm-orbit-stroke-soft: rgba(147, 197, 253, 0.16);
+  --bm-dust-color: #F3E5AB;
+  --bm-aurora-a: rgba(212, 175, 55, 0.14);
+  --bm-aurora-b: rgba(56, 189, 248, 0.12);
+  --bm-card-shadow: 0 12px 32px -4px rgba(2, 6, 16, 0.55), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --bm-card-shadow-hover: 0 16px 36px -4px rgba(2, 6, 16, 0.7), 0 0 0 1px rgba(229, 193, 88, 0.58);
+  --bm-quick-bg: rgba(16, 35, 64, 0.92);
   --bm-quick-hover-text: #F3E5AB;
-  --bm-role-accent: #E5C158;
+  --bm-role-accent: #F3E5AB;
 }
 
 * {
@@ -96,24 +100,28 @@ body,
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* ---------------- Ambient Aurora + Architectural Dot Grid Workspace ---------------- */
-@keyframes bmAuroraDriftA {
+/* ---------------- BlueMoon Celestial Orbits & Moonlight Dust Background ---------------- */
+@keyframes bmDustFloat {
   0%,
   100% {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0) scale(0.9);
+    opacity: 0.25;
   }
   50% {
-    transform: translate3d(-48px, 34px, 0) scale(1.08);
+    transform: translate3d(10px, -18px, 0) scale(1.25);
+    opacity: 0.85;
   }
 }
 
-@keyframes bmAuroraDriftB {
+@keyframes bmArcBreathe {
   0%,
   100% {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: rotate(0deg);
+    opacity: 0.85;
   }
   50% {
-    transform: translate3d(52px, -36px, 0) scale(1.1);
+    transform: rotate(2.5deg);
+    opacity: 1;
   }
 }
 
@@ -132,37 +140,43 @@ body,
   z-index: 0;
 }
 
-.bm-ambient-dots {
+.bm-celestial-corner-tr {
   position: absolute;
-  inset: 0;
-  background-image: radial-gradient(var(--bm-dot-color) 1.25px, transparent 1.25px);
-  background-size: 26px 26px;
-}
-
-.bm-ambient-orb-a {
-  position: absolute;
-  top: -120px;
-  right: -80px;
-  width: 640px;
-  height: 520px;
+  top: -130px;
+  right: -100px;
+  width: 520px;
+  height: 440px;
   border-radius: 50%;
   background: radial-gradient(circle, var(--bm-aurora-a) 0%, transparent 68%);
-  filter: blur(24px);
-  animation: bmAuroraDriftA 22s ease-in-out infinite;
-  will-change: transform;
+  filter: blur(22px);
 }
 
-.bm-ambient-orb-b {
+.bm-celestial-corner-bl {
   position: absolute;
   bottom: -140px;
-  left: 16%;
-  width: 680px;
-  height: 520px;
+  left: 12%;
+  width: 560px;
+  height: 440px;
   border-radius: 50%;
   background: radial-gradient(circle, var(--bm-aurora-b) 0%, transparent 70%);
-  filter: blur(28px);
-  animation: bmAuroraDriftB 28s ease-in-out infinite;
-  will-change: transform;
+  filter: blur(26px);
+}
+
+.bm-celestial-arc-slow {
+  animation: bmArcBreathe 18s ease-in-out infinite;
+}
+
+.bm-celestial-arc-reverse {
+  animation: bmArcBreathe 22s ease-in-out infinite reverse;
+}
+
+.bm-celestial-dust {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--bm-dust-color);
+  box-shadow: 0 0 8px var(--bm-dust-color);
+  animation: bmDustFloat ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 .ant-layout {

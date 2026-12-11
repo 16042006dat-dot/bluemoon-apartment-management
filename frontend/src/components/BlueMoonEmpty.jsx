@@ -29,10 +29,10 @@ function BlueMoonEmpty({
         <circle cx="24" cy="27" r="1.8" fill="#C5A059" />
         <circle cx="27" cy="58" r="1.5" fill="#D4AF37" fillOpacity="0.7" />
       </svg>
-      <Typography.Text strong style={{ color: '#14213D', fontSize: 14.5 }}>
+      <Typography.Text strong style={{ color: 'var(--bm-text-primary)', fontSize: 14.5 }}>
         {title}
       </Typography.Text>
-      <Typography.Text style={{ color: '#5C677D', fontSize: 13 }}>
+      <Typography.Text style={{ color: 'var(--bm-text-secondary)', fontSize: 13 }}>
         {description}
       </Typography.Text>
       {action && <div style={{ marginTop: 6 }}>{action}</div>}

@@ -20,6 +20,7 @@ import CountUpNumber from '../components/CountUpNumber';
 import DynamicSkyBannerBackdrop from '../components/DynamicSkyBannerBackdrop';
 import MoonOrbit3D from '../components/MoonOrbit3D';
 import { useAuth } from '../context/AuthContext';
+import { useThemeMode } from '../context/ThemeContext';
 import { formatDateTime, formatMoney } from '../utils/format';
 
 const percent = (part, total) => (Number(total) > 0 ? Math.round((Number(part) / Number(total)) * 100) : 0);
@@ -49,6 +50,7 @@ function Dashboard() {
   const { message } = App.useApp();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { isDark } = useThemeMode();
 
   const [data, setData] = useState(null);
   const [recentLogs, setRecentLogs] = useState([]);
@@ -142,28 +144,34 @@ function Dashboard() {
     { label: 'Xem thống kê', icon: BarChart3, path: '/statistics' },
   ];
 
+  const chartPrimaryText = isDark ? '#F8FAFC' : '#14213D';
+  const chartSecondaryText = isDark ? '#CBD5E1' : '#5C677D';
+  const chartGridColor = isDark ? 'rgba(212, 175, 55, 0.16)' : '#EFE9DC';
+  const chartTrackColor = isDark ? 'rgba(255, 255, 255, 0.08)' : '#F3EFE7';
+
   // Chart 1: Tỷ lệ lấp đầy & Tiến độ thu phí (RadialBar)
   const radialOptions = {
     chart: { type: 'radialBar', fontFamily: "'Be Vietnam Pro', sans-serif", toolbar: { show: false } },
-    colors: ['#1D4ED8', '#D4AF37'],
+    theme: { mode: isDark ? 'dark' : 'light' },
+    colors: ['#3B82F6', '#D4AF37'],
     plotOptions: {
       radialBar: {
         hollow: { size: '46%' },
-        track: { background: '#F3EFE7' },
+        track: { background: chartTrackColor },
         dataLabels: {
-          name: { fontSize: '13px', color: '#5C677D' },
-          value: { fontSize: '20px', fontWeight: 700, color: '#14213D' },
+          name: { fontSize: '13px', color: chartSecondaryText },
+          value: { fontSize: '20px', fontWeight: 700, color: chartPrimaryText },
           total: {
             show: true,
             label: 'Thu phí',
-            color: '#5C677D',
+            color: chartSecondaryText,
             formatter: () => `${paidRatio}%`,
           },
         },
       },
     },
     labels: ['Lấp đầy căn hộ', 'Tiến độ thu phí'],
-    legend: { show: true, position: 'bottom', fontSize: '13px' },
+    legend: { show: true, position: 'bottom', fontSize: '13px', labels: { colors: chartSecondaryText } },
   };
 
   // Chart 2: Phân bổ nhân khẩu theo loại cư trú (Donut)
@@ -171,9 +179,10 @@ function Dashboard() {
   const hasResidents = residentSeries.some((v) => v > 0);
   const residentDonutOptions = {
     chart: { type: 'donut', fontFamily: "'Be Vietnam Pro', sans-serif" },
+    theme: { mode: isDark ? 'dark' : 'light' },
     labels: ['Thường trú', 'Tạm trú', 'Tạm vắng'],
-    colors: ['#15803D', '#1D4ED8', '#D4AF37'],
-    stroke: { width: 2, colors: ['#FFFFFF'] },
+    colors: ['#22C55E', '#3B82F6', '#D4AF37'],
+    stroke: { width: 2, colors: [isDark ? '#0D1D35' : '#FFFFFF'] },
     dataLabels: { enabled: false },
     plotOptions: {
       pie: {
@@ -181,42 +190,44 @@ function Dashboard() {
           size: '68%',
           labels: {
             show: true,
+            value: { color: chartPrimaryText },
             total: {
               show: true,
               label: 'Tổng nhân khẩu',
-              color: '#5C677D',
+              color: chartSecondaryText,
               formatter: () => `${d.totalResidents ?? 0}`,
             },
           },
         },
       },
     },
-    legend: { position: 'bottom', fontSize: '13px' },
+    legend: { position: 'bottom', fontSize: '13px', labels: { colors: chartSecondaryText } },
   };
 
   // Chart 3: Smooth Spline Area Chart — Đã thu (Sapphire) & Còn nợ (Champagne Gold)
   const periodAreaOptions = {
     chart: { type: 'area', fontFamily: "'Be Vietnam Pro', sans-serif", toolbar: { show: false } },
-    colors: ['#1D4ED8', '#D4AF37'],
+    theme: { mode: isDark ? 'dark' : 'light' },
+    colors: ['#3B82F6', '#D4AF37'],
     stroke: { curve: 'smooth', width: 2.5 },
     fill: {
       type: 'gradient',
       gradient: { shadeIntensity: 1, opacityFrom: 0.34, opacityTo: 0.04, stops: [0, 95, 100] },
     },
     dataLabels: { enabled: false },
-    grid: { borderColor: '#EFE9DC', strokeDashArray: 4 },
+    grid: { borderColor: chartGridColor, strokeDashArray: 4 },
     xaxis: {
       categories: periods.map((p) => `${p.feeTypeName} (${p.feePeriodName})`),
-      labels: { style: { colors: '#5C677D', fontSize: '11.5px' }, rotate: -15 },
+      labels: { style: { colors: chartSecondaryText, fontSize: '11.5px' }, rotate: -15 },
     },
     yaxis: {
       labels: {
-        style: { colors: '#5C677D', fontSize: '12px' },
+        style: { colors: chartSecondaryText, fontSize: '12px' },
         formatter: (v) => (v >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}M` : `${Math.round(v / 1000)}k`),
       },
     },
-    tooltip: { y: { formatter: (v) => formatMoney(v) } },
-    legend: { position: 'top', horizontalAlign: 'right' },
+    tooltip: { theme: isDark ? 'dark' : 'light', y: { formatter: (v) => formatMoney(v) } },
+    legend: { position: 'top', horizontalAlign: 'right', labels: { colors: chartSecondaryText } },
   };
 
   const periodAreaSeries = [
@@ -309,14 +320,14 @@ function Dashboard() {
                   <Flex vertical gap={10}>
                     <Flex justify="space-between" align="flex-start" gap={12}>
                       <div style={{ minWidth: 0 }}>
-                        <Typography.Text style={{ color: '#5C677D', fontSize: 13, fontWeight: 500 }}>
+                        <Typography.Text style={{ color: 'var(--bm-text-secondary)', fontSize: 13, fontWeight: 500 }}>
                           {item.title}
                         </Typography.Text>
                         <div
                           style={{
                             fontSize: 28,
                             fontWeight: 700,
-                            color: item.valueColor || '#14213D',
+                            color: item.valueColor || 'var(--bm-text-primary)',
                             lineHeight: 1.25,
                             marginTop: 6,
                           }}
@@ -329,7 +340,7 @@ function Dashboard() {
                       </div>
                     </Flex>
                     <Flex justify="space-between" align="flex-end" gap={8}>
-                      <Typography.Text style={{ color: '#5C677D', fontSize: 12 }} ellipsis>
+                      <Typography.Text style={{ color: 'var(--bm-text-secondary)', fontSize: 12 }} ellipsis>
                         {item.sub}
                       </Typography.Text>
                       <div className="bm-mini-bars" aria-hidden="true">

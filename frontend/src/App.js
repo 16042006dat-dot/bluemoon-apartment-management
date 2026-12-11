@@ -46,6 +46,7 @@ import axiosClient from './api/axiosClient';
 import BlueMoonEmpty from './components/BlueMoonEmpty';
 import BlueMoonLoading from './components/BlueMoonLoading';
 import BlueMoonLogo from './components/BlueMoonLogo';
+import CelestialAmbientCanvas from './components/CelestialAmbientCanvas';
 import ChangePasswordModal from './components/ChangePasswordModal';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider, useThemeMode } from './context/ThemeContext';
@@ -346,12 +347,8 @@ function MainLayout() {
 
   return (
     <Layout className="bm-app-layout">
-      {/* Ambient Aurora + Architectural Dot Grid background */}
-      <div className="bm-ambient-canvas" aria-hidden="true">
-        <div className="bm-ambient-dots" />
-        <div className="bm-ambient-orb-a" />
-        <div className="bm-ambient-orb-b" />
-      </div>
+      {/* Quỹ Đạo & Bụi Ánh Trăng (BlueMoon Celestial) */}
+      <CelestialAmbientCanvas />
 
       {!isMobile ? (
         <Sider
