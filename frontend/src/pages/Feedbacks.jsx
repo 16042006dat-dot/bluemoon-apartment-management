@@ -16,7 +16,7 @@ export const FEEDBACK_STATUS = {
   RESOLVED: { label: 'Đã xử lý', color: 'green' },
 };
 
-/** [ADMIN] Quản lý và phản hồi yêu cầu báo sai thông tin / phản ánh của cư dân (US13). */
+/** [ADMIN] Quản lý và phản hồi yêu cầu báo sai thông tin / phản ánh của cư dân. */
 function Feedbacks() {
   const { message } = App.useApp();
   const [form] = Form.useForm();

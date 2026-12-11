@@ -35,6 +35,11 @@ export function AuthProvider({ children }) {
     return res.user;
   }, []);
 
+  const updateUser = useCallback((updated) => {
+    localStorage.setItem(USER_KEY, JSON.stringify(updated));
+    setUser(updated);
+  }, []);
+
   // Có Token cũ -> hỏi lại Backend để chắc Token còn hạn và lấy thông tin mới nhất
   useEffect(() => {
     if (!token) return;
@@ -61,8 +66,9 @@ export function AuthProvider({ children }) {
       isAdmin: user?.role === 'ADMIN',
       login,
       logout,
+      updateUser,
     }),
-    [token, user, login, logout]
+    [token, user, login, logout, updateUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

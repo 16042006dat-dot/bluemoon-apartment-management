@@ -2,10 +2,7 @@ import { App, Button, Descriptions, Flex, Modal, Typography } from 'antd';
 import { Copy, QrCode } from 'lucide-react';
 import { formatMoney } from '../utils/format';
 
-/**
- * Modal thanh toán nhanh qua VietQR cho cư dân (RAW-007).
- * Tự điền sẵn số tiền còn thiếu và nội dung chuyển khoản theo mã căn hộ & đợt thu.
- */
+/** Modal tạo mã QR chuyển khoản (VietQR) điền sẵn số tiền và nội dung theo mã căn hộ. */
 function VietQrModal({ bill, onClose }) {
   const { message } = App.useApp();
   if (!bill) return null;

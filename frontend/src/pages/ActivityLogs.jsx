@@ -23,9 +23,7 @@ const ACTION_COLORS = {
   RESET_PASSWORD: 'orange',
 };
 
-/**
- * Trang xem nhật ký thao tác hệ thống / Audit Log (NFR-005).
- */
+/** Trang tra cứu nhật ký thao tác hệ thống. */
 function ActivityLogs() {
   const { message } = App.useApp();
   const [logs, setLogs] = useState([]);

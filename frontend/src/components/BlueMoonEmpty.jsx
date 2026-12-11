@@ -1,8 +1,6 @@
 import { Flex, Typography } from 'antd';
 
-/**
- * Empty state chuẩn 5-Star Hospitality: Trăng khuyết vàng Champagne + tháp Penthouse + sao 4 cánh.
- */
+/** Thành phần hiển thị khi bảng hoặc danh sách chưa có dữ liệu. */
 function BlueMoonEmpty({
   title = 'Chưa có dữ liệu nào',
   description = 'Hãy thêm thông tin đầu tiên để bắt đầu quản lý.',

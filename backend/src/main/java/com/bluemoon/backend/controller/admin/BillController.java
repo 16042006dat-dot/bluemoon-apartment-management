@@ -1,5 +1,6 @@
 package com.bluemoon.backend.controller.admin;
 
+import com.bluemoon.backend.dto.bill.BillAmountUpdateRequest;
 import com.bluemoon.backend.dto.bill.BillDetail;
 import com.bluemoon.backend.dto.bill.BillFilter;
 import com.bluemoon.backend.dto.bill.BillSummary;
@@ -39,6 +40,13 @@ public class BillController {
     public BillDetail addPayment(@PathVariable Long id, @Valid @RequestBody PaymentCreateRequest request,
                                  Authentication authentication) {
         return billService.addPayment(id, request, authentication.getName());
+    }
+
+    /** Cập nhật số tiền phải nộp (dùng cho thu hộ Điện/Nước/Internet hoặc điều chỉnh hóa đơn). */
+    @PutMapping("/{id}/amount")
+    public BillDetail updateAmount(@PathVariable Long id, @Valid @RequestBody BillAmountUpdateRequest request,
+                                   Authentication authentication) {
+        return billService.updateAmount(id, request, authentication.getName());
     }
 
     /** Hoàn tiền / sửa khoản thu nhầm. */

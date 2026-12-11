@@ -4,6 +4,7 @@ import com.bluemoon.backend.dto.auth.ChangePasswordRequest;
 import com.bluemoon.backend.dto.auth.ForgotPasswordResetRequest;
 import com.bluemoon.backend.dto.auth.LoginRequest;
 import com.bluemoon.backend.dto.auth.LoginResponse;
+import com.bluemoon.backend.dto.auth.ProfileUpdateRequest;
 import com.bluemoon.backend.dto.auth.RegisterRequest;
 import com.bluemoon.backend.dto.auth.SendOtpRequest;
 import com.bluemoon.backend.dto.user.UserSummary;
@@ -48,6 +49,12 @@ public class AuthController {
     @GetMapping("/me")
     public UserSummary me(Authentication authentication) {
         return authService.getProfile(authentication.getName());
+    }
+
+    /** Tự cập nhật họ tên và email của tài khoản đang đăng nhập. */
+    @PutMapping("/me")
+    public UserSummary updateProfile(@Valid @RequestBody ProfileUpdateRequest request, Authentication authentication) {
+        return userService.updateOwnProfile(authentication.getName(), request.fullName(), request.email());
     }
 
     /** Tự đổi mật khẩu, dùng cho mọi vai trò. */

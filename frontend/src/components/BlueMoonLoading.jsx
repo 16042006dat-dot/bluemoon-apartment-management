@@ -1,8 +1,6 @@
 import { Flex, Typography } from 'antd';
 
-/**
- * Màn hình loading độc quyền BlueMoon (5-Star Edition): trăng khuyết xoay cùng quỹ đạo vàng kim.
- */
+/** Màn hình chờ tải dữ liệu của hệ thống BlueMoon. */
 function BlueMoonLoading({ tip = 'BlueMoon is loading...', minHeight = 280 }) {
   return (
     <Flex vertical align="center" justify="center" gap={16} style={{ minHeight, width: '100%' }}>

@@ -8,7 +8,11 @@ import com.bluemoon.backend.dto.vehicle.VehicleUpdateRequest;
 import com.bluemoon.backend.service.VehicleService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
@@ -24,6 +28,17 @@ public class VehicleController {
     @GetMapping
     public List<VehicleSummary> getAll(VehicleFilter filter) {
         return service.findAll(filter);
+    }
+
+    /** Xuất danh sách phương tiện ra file Excel (.xlsx). */
+    @GetMapping("/export")
+    public ResponseEntity<byte[]> export(VehicleFilter filter) {
+        byte[] bytes = service.exportExcel(filter);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.parseMediaType(
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+        headers.setContentDisposition(ContentDisposition.attachment().filename("danh-sach-phuong-tien.xlsx").build());
+        return new ResponseEntity<>(bytes, headers, HttpStatus.OK);
     }
 
     @GetMapping("/{id}")

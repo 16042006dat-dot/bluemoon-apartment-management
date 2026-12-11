@@ -27,9 +27,8 @@ import { BILL_STATUS, RESIDENT_STATUS, VEHICLE_TYPES, renderTag, toOptions } fro
 import { FEEDBACK_CATEGORIES, FEEDBACK_STATUS } from './Feedbacks';
 
 /**
- * Cổng Cư dân BlueMoon (5-Star VIP Suite):
- * - Xem căn hộ, nhân khẩu đầy đủ, xe gửi, hóa đơn (lọc, xem lịch sử nộp, thanh toán VietQR, in biên lai)
- * - Gửi phản ánh / báo sai thông tin nhân khẩu trực tiếp tới Ban quản trị (US13)
+ * Trang thông tin căn hộ dành cho cư dân:
+ * xem hóa đơn, thanh toán QR, lịch sử giao dịch, nhân khẩu, phương tiện và gửi phản ánh tới BQT.
  */
 function MyPayments() {
   const { message } = App.useApp();
@@ -164,7 +163,7 @@ function MyPayments() {
 
   return (
     <Flex vertical gap={20}>
-      {/* 5-Star VIP Suite Banner */}
+      {/* Banner thông tin căn hộ */}
       <div className="bm-welcome-banner">
         <DynamicSkyBannerBackdrop />
         {loading ? (
@@ -330,7 +329,7 @@ function MyPayments() {
         />
       </Card>
 
-      {/* Phản ánh & Yêu cầu chỉnh sửa (US13) */}
+      {/* Danh sách phản ánh và yêu cầu chỉnh sửa thông tin */}
       <Card
         title="Phản ánh & Yêu cầu chỉnh sửa thông tin"
         extra={
@@ -428,7 +427,7 @@ function MyPayments() {
         />
       </Modal>
 
-      {/* Modal Gửi phản ánh mới (US13) */}
+      {/* Modal gửi phản ánh mới */}
       <Modal
         title="Gửi phản ánh / Báo sai thông tin"
         open={feedbackModalOpen}

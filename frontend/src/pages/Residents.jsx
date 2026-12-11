@@ -47,9 +47,7 @@ const RELATION_OPTIONS = ['Chủ hộ', 'Vợ', 'Chồng', 'Con', 'Bố', 'Mẹ'
 
 const STATUS_OPTIONS = Object.entries(RESIDENT_STATUS).map(([value, { label }]) => ({ value, label }));
 
-/**
- * Trang quản lý nhân khẩu, tạm trú / tạm vắng và xuất báo cáo nhân khẩu (US02, US03, US04).
- */
+/** Trang quản lý nhân khẩu, tạm trú / tạm vắng và xuất báo cáo Excel. */
 function Residents() {
   const { message } = App.useApp();
   const [form] = Form.useForm();

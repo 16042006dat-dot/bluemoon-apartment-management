@@ -42,10 +42,7 @@ function getGreeting() {
   return 'Good evening';
 }
 
-/**
- * Trang tổng quan hệ thống BlueMoon (5-Star Executive Dashboard).
- * Hiển thị 100% số liệu thật từ Backend (/admin/statistics/dashboard và /admin/activity-logs).
- */
+/** Trang tổng quan hệ thống dành cho Ban quản trị, tải số liệu từ API thống kê và nhật ký. */
 function Dashboard() {
   const { message } = App.useApp();
   const navigate = useNavigate();
@@ -240,7 +237,7 @@ function Dashboard() {
 
   return (
     <Flex vertical gap={20}>
-      {/* 5-Star Executive Welcome Banner */}
+      {/* Banner chào mừng */}
       <div className="bm-welcome-banner">
         <DynamicSkyBannerBackdrop />
 

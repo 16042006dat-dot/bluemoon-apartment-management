@@ -13,6 +13,7 @@ import com.bluemoon.backend.exception.NotFoundException;
 import com.bluemoon.backend.mapper.VehicleMapper;
 import com.bluemoon.backend.repository.FeeTypeRepository;
 import com.bluemoon.backend.repository.VehicleRepository;
+import com.bluemoon.backend.util.ExcelExportUtil;
 import com.bluemoon.backend.util.SearchUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -53,6 +54,13 @@ public class VehicleService {
     @Transactional(readOnly = true)
     public VehicleDetail getDetail(Long id) {
         return toDetail(findEntity(id));
+    }
+
+    /** Xuất danh sách phương tiện theo bộ lọc hiện tại ra file Excel. */
+    @Transactional(readOnly = true)
+    public byte[] exportExcel(VehicleFilter filter) {
+        List<Vehicle> list = vehicleRepository.search(filter.apartmentId(), filter.vehicleType(), filter.active());
+        return ExcelExportUtil.exportVehicleReport(list);
     }
 
     @Transactional

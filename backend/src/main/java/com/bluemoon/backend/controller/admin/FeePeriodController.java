@@ -5,8 +5,10 @@ import com.bluemoon.backend.service.FeeService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
+import java.util.Map;
 
 /** [ADMIN, ACCOUNTANT] API đợt thu. Tạo đợt thu sẽ tự sinh hóa đơn cho các căn hộ. */
 @RestController
@@ -41,6 +43,12 @@ public class FeePeriodController {
     @PostMapping("/{id}/bills")
     public FeePeriodDetail generateMissingBills(@PathVariable Long id) {
         return feeService.generateMissingBills(id);
+    }
+
+    /** Gửi email thông báo thu phí / nhắc nợ tới các hộ chưa đóng đủ trong đợt thu. */
+    @PostMapping("/{id}/notify")
+    public Map<String, Object> notifyUnpaid(@PathVariable Long id, Authentication authentication) {
+        return feeService.notifyUnpaidBills(id, authentication.getName());
     }
 
     @DeleteMapping("/{id}")

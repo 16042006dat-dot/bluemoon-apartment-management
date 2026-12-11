@@ -1,10 +1,7 @@
-/* =====================================================================
-   BLUEMOON — 5-STAR LUXURY HOSPITALITY DESIGN SYSTEM
-   75% Warm Alabaster & Pearl | 18% Midnight Obsidian | 7% Champagne Gold
-   ===================================================================== */
+/* Hệ thống giao diện và biến màu dùng chung cho toàn bộ ứng dụng BlueMoon */
 
 :root {
-  /* Luxury Hospitality Dark Surfaces */
+  /* Màu nền tối dùng cho sidebar và các khối nhấn */
   --bm-obsidian: #061121;
   --bm-royal-navy: #0B1E38;
   --bm-navy-elevated: #112A4A;
@@ -275,7 +272,7 @@ body,
   box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.16) !important;
 }
 
-/* Modern Hospitality Data Tables */
+/* Bảng dữ liệu */
 .ant-table-wrapper .ant-table {
   border-radius: var(--bm-radius-md);
   overflow: hidden;
@@ -439,7 +436,7 @@ body,
   border-color: var(--bm-gold-border);
 }
 
-/* ---------------- Auth Pages (5-Star Moonlight Glassmorphism) ---------------- */
+/* ---------------- Trang đăng nhập / đăng ký / quên mật khẩu ---------------- */
 .bm-auth-shell {
   position: relative;
   min-height: 100vh;
@@ -506,7 +503,7 @@ body,
   text-shadow: 0 2px 10px rgba(3, 10, 20, 0.75);
 }
 
-/* ---------------- 5-Star Executive Welcome Banner & VIP Suite Card ---------------- */
+/* ---------------- Banner đầu trang Dashboard và Cổng Cư dân ---------------- */
 .bm-welcome-banner {
   position: relative;
   overflow: hidden;

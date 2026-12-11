@@ -14,7 +14,14 @@ import {
   Table,
   Typography,
 } from 'antd';
-import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, TeamOutlined } from '@ant-design/icons';
+import {
+  DeleteOutlined,
+  EditOutlined,
+  FileExcelOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+  TeamOutlined,
+} from '@ant-design/icons';
 import axiosClient from '../api/axiosClient';
 import ResidentsModal from '../components/ResidentsModal';
 import { APARTMENT_STATUS, renderTag } from '../utils/constants';
@@ -142,6 +149,27 @@ function Apartments() {
             onChange={setFloorFilter}
             style={{ width: 140 }}
           />
+          <Button
+            icon={<FileExcelOutlined />}
+            onClick={async () => {
+              try {
+                const blob = await axiosClient.get('/admin/apartments/export', {
+                  params: floorFilter ? { floor: floorFilter } : undefined,
+                  responseType: 'blob',
+                });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'danh-sach-can-ho.xlsx';
+                a.click();
+                URL.revokeObjectURL(url);
+              } catch (err) {
+                message.error(err.message);
+              }
+            }}
+          >
+            Xuất Excel
+          </Button>
           <Button icon={<ReloadOutlined />} onClick={loadApartments}>
             Tải lại
           </Button>

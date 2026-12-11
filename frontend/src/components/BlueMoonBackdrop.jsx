@@ -93,10 +93,8 @@ const WESTBOUND_CARS = [
 ];
 
 /**
- * Khung cảnh thành phố BlueMoon sống động tự động chuyển Sáng -> Chiều -> Tối (60fps GPU-accelerated):
- * - Bầu trời tự động chuyển màu liên tục (Sáng -> Chiều hoàng hôn -> Đêm trăng) không cần ấn tay
- * - Mặt trời mọc/lặn, mây trắng/vàng hồng trôi ngang, 2 máy bay bay lướt kèm vệt khói & đèn tín hiệu
- * - Đêm xuống: sao lấp lánh, sao băng, đèn cửa sổ căn hộ & đèn đường bật sáng, xe cộ chạy 2 làn trước hồ nước
+ * Nền động cho trang đăng nhập / đăng ký / quên mật khẩu:
+ * tự động chuyển màu bầu trời (Chiều tà -> Chạng vạng -> Đêm trăng) cùng mây, máy bay, tòa nhà và xe cộ.
  */
 function BlueMoonBackdrop() {
   const [phaseIdx, setPhaseIdx] = useState(0);
@@ -310,7 +308,7 @@ function BlueMoonBackdrop() {
         <rect x="1168" y="122" width="94" height="183" rx="3" fill="url(#bmTowerFront)" />
         <rect x="1280" y="165" width="84" height="140" rx="3" fill="url(#bmTowerFront)" />
 
-        {/* Brushed Champagne Gold architectural crown & mullions */}
+        {/* Đường viền mái và cột tòa nhà */}
         <line x1="1032" y1="72" x2="1150" y2="72" stroke="#E5C158" strokeWidth="1.8" />
         <line x1="1033" y1="72" x2="1033" y2="305" stroke="url(#bmGoldRim)" strokeWidth="1.4" />
         <line x1="820" y1="108" x2="918" y2="108" stroke="#D4AF37" strokeWidth="1.4" />

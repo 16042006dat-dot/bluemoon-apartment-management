@@ -147,7 +147,7 @@ CREATE TABLE IF NOT EXISTS payments (
     CONSTRAINT fk_payments_collector FOREIGN KEY (collector_id) REFERENCES users (id)
 ) ENGINE = InnoDB;
 
--- Nhật ký thao tác hệ thống / Audit Log (NFR-005).
+-- Nhật ký thao tác hệ thống.
 CREATE TABLE IF NOT EXISTS activity_logs (
     id          BIGINT       NOT NULL AUTO_INCREMENT,
     username    VARCHAR(50)  NOT NULL,
@@ -159,7 +159,7 @@ CREATE TABLE IF NOT EXISTS activity_logs (
     INDEX idx_activity_logs_created_at (created_at)
 ) ENGINE = InnoDB;
 
--- Phản ánh / báo sai thông tin từ cư dân gửi Ban quản trị (US13).
+-- Phản ánh và yêu cầu chỉnh sửa thông tin từ cư dân gửi Ban quản trị.
 CREATE TABLE IF NOT EXISTS feedbacks (
     id           BIGINT       NOT NULL AUTO_INCREMENT,
     apartment_id BIGINT       NOT NULL,

@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react';
 
-/**
- * Cụm Mặt Trăng 3D & Quỹ Đạo Vàng Kim chuẩn 5-Star Luxury Hospitality (Chương 05).
- * Hỗ trợ hiệu ứng parallax nhẹ khi di chuyển chuột và tối ưu GPU 60fps.
- */
+/** Biểu tượng mặt trăng 3D cùng quỹ đạo xoay, hỗ trợ hiệu ứng nghiêng nhẹ theo con trỏ chuột. */
 function MoonOrbit3D({ size = 220, interactive = true }) {
   const [offset, setOffset] = useState({ x: 0, y: 0 });
 

@@ -14,6 +14,7 @@ import com.bluemoon.backend.repository.BillRepository;
 import com.bluemoon.backend.repository.ResidentRepository;
 import com.bluemoon.backend.repository.UserRepository;
 import com.bluemoon.backend.repository.VehicleRepository;
+import com.bluemoon.backend.util.ExcelExportUtil;
 import com.bluemoon.backend.util.SearchUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -38,6 +39,14 @@ public class ApartmentService {
     public List<ApartmentSummary> findAll(ApartmentFilter filter) {
         return apartmentRepository.search(filter.floor(), filter.status(), SearchUtil.likePattern(filter.keyword()))
                 .stream().map(mapper::toSummary).toList();
+    }
+
+    /** Xuất danh sách căn hộ theo bộ lọc hiện tại ra file Excel. */
+    @Transactional(readOnly = true)
+    public byte[] exportExcel(ApartmentFilter filter) {
+        List<Apartment> list = apartmentRepository.search(
+                filter.floor(), filter.status(), SearchUtil.likePattern(filter.keyword()));
+        return ExcelExportUtil.exportApartmentReport(list);
     }
 
     @Transactional(readOnly = true)

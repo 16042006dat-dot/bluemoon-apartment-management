@@ -114,6 +114,15 @@ public class UserService {
         activityLogService.recordForUser(username, "CHANGE_PASSWORD", "AUTH", "Đổi mật khẩu tài khoản");
     }
 
+    /** Tự cập nhật họ tên và email của tài khoản đang đăng nhập. */
+    public UserSummary updateOwnProfile(String username, String fullName, String rawEmail) {
+        User user = findByUsername(username);
+        Long apartmentId = user.getApartment() == null ? null : user.getApartment().getId();
+        applyProfile(user, fullName, rawEmail, apartmentId);
+        activityLogService.recordForUser(username, "UPDATE", "USER", "Cập nhật thông tin cá nhân");
+        return mapper.toSummary(user);
+    }
+
     // ----------------------------- Cho USER (cư dân) -----------------------------
 
     @Transactional(readOnly = true)

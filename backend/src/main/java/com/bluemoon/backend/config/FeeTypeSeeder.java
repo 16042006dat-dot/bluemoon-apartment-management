@@ -23,11 +23,14 @@ public class FeeTypeSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        seed("Phí gửi xe máy", VehicleType.MOTORBIKE, new BigDecimal("70000"));
-        seed("Phí gửi ô tô", VehicleType.CAR, new BigDecimal("1200000"));
+        seedVehicleFee("Phí gửi xe máy", VehicleType.MOTORBIKE, new BigDecimal("70000"));
+        seedVehicleFee("Phí gửi ô tô", VehicleType.CAR, new BigDecimal("1200000"));
+        seedUtilityFee("Tiền điện (thu hộ)", "Thu hộ theo hóa đơn điện lực từng căn hộ", BigDecimal.ZERO);
+        seedUtilityFee("Tiền nước (thu hộ)", "Thu hộ theo chỉ số nước sạch từng căn hộ", BigDecimal.ZERO);
+        seedUtilityFee("Phí Internet (thu hộ)", "Thu hộ cước Internet hàng tháng theo căn hộ", new BigDecimal("200000"));
     }
 
-    private void seed(String name, VehicleType vehicleType, BigDecimal unitPrice) {
+    private void seedVehicleFee(String name, VehicleType vehicleType, BigDecimal unitPrice) {
         if (feeTypeRepository.findFirstByVehicleTypeOrderByIdAsc(vehicleType).isPresent()
                 || feeTypeRepository.existsByName(name)) {
             return;
@@ -38,6 +41,19 @@ public class FeeTypeSeeder implements CommandLineRunner {
         feeType.setCalculationMethod(CalculationMethod.FIXED);
         feeType.setVehicleType(vehicleType);
         feeType.setUnitPrice(unitPrice);
+        feeTypeRepository.save(feeType);
+    }
+
+    private void seedUtilityFee(String name, String description, BigDecimal defaultPrice) {
+        if (feeTypeRepository.existsByName(name)) {
+            return;
+        }
+        FeeType feeType = new FeeType();
+        feeType.setName(name);
+        feeType.setDescription(description);
+        feeType.setCalculationMethod(CalculationMethod.UTILITY);
+        feeType.setUnitPrice(defaultPrice);
+        feeType.setMandatory(true);
         feeTypeRepository.save(feeType);
     }
 }

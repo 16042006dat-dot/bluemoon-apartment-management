@@ -1,9 +1,12 @@
 package com.bluemoon.backend.util;
 
 import com.bluemoon.backend.dto.statistics.ContributionStatistics;
+import com.bluemoon.backend.entity.Apartment;
 import com.bluemoon.backend.entity.Bill;
 import com.bluemoon.backend.entity.Payment;
 import com.bluemoon.backend.entity.Resident;
+import com.bluemoon.backend.entity.Vehicle;
+import com.bluemoon.backend.enums.ApartmentStatus;
 import com.bluemoon.backend.enums.BillStatus;
 import com.bluemoon.backend.enums.ResidentStatus;
 import org.apache.poi.ss.usermodel.*;
@@ -35,6 +38,16 @@ public final class ExcelExportUtil {
     };
     private static final int[] RESIDENT_WIDTHS = {6, 12, 24, 10, 14, 18, 16, 16, 14, 14, 28};
 
+    private static final String[] APARTMENT_HEADERS = {
+            "STT", "Mã căn hộ", "Tầng", "Diện tích (m²)", "Chủ hộ", "Số điện thoại", "Số nhân khẩu", "Trạng thái"
+    };
+    private static final int[] APARTMENT_WIDTHS = {6, 12, 8, 14, 24, 16, 14, 14};
+
+    private static final String[] VEHICLE_HEADERS = {
+            "STT", "Biển số", "Loại xe", "Hãng / Màu", "Mã căn hộ", "Chủ hộ", "Trạng thái"
+    };
+    private static final int[] VEHICLE_WIDTHS = {6, 16, 12, 20, 12, 24, 14};
+
     private ExcelExportUtil() {
     }
 
@@ -51,7 +64,7 @@ public final class ExcelExportUtil {
         }
     }
 
-    /** Xuất báo cáo nhân khẩu & tạm trú/tạm vắng ra Excel (US04). */
+    /** Xuất báo cáo nhân khẩu & tạm trú/tạm vắng ra file Excel. */
     public static byte[] exportResidentReport(String title, List<Resident> residents) {
         try (Workbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Styles styles = new Styles(wb);
@@ -61,6 +74,56 @@ public final class ExcelExportUtil {
             return out.toByteArray();
         } catch (IOException e) {
             throw new UncheckedIOException("Không tạo được file Excel báo cáo nhân khẩu", e);
+        }
+    }
+
+    /** Xuất danh sách căn hộ ra file Excel. */
+    public static byte[] exportApartmentReport(List<Apartment> apartments) {
+        try (Workbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Styles styles = new Styles(wb);
+            Sheet sheet = wb.createSheet("Danh sách căn hộ");
+            header(sheet, styles, APARTMENT_HEADERS, APARTMENT_WIDTHS, apartments.size());
+            int r = 1;
+            for (Apartment a : apartments) {
+                Row row = sheet.createRow(r);
+                number(row, 0, r++, null);
+                text(row, 1, a.getApartmentCode(), null);
+                number(row, 2, a.getFloor(), null);
+                number(row, 3, a.getArea(), null);
+                text(row, 4, a.getOwnerName(), null);
+                text(row, 5, a.getPhoneNumber(), null);
+                number(row, 6, a.getNumberOfMembers(), null);
+                text(row, 7, a.getStatus() == ApartmentStatus.OCCUPIED ? "Đang ở" : "Trống", null);
+            }
+            wb.write(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Không tạo được file Excel danh sách căn hộ", e);
+        }
+    }
+
+    /** Xuất danh sách phương tiện ra file Excel. */
+    public static byte[] exportVehicleReport(List<Vehicle> vehicles) {
+        try (Workbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Styles styles = new Styles(wb);
+            Sheet sheet = wb.createSheet("Danh sách phương tiện");
+            header(sheet, styles, VEHICLE_HEADERS, VEHICLE_WIDTHS, vehicles.size());
+            int r = 1;
+            for (Vehicle v : vehicles) {
+                Row row = sheet.createRow(r);
+                number(row, 0, r++, null);
+                text(row, 1, v.getLicensePlate(), null);
+                text(row, 2, v.getVehicleType() == null ? "" : v.getVehicleType().getLabel(), null);
+                text(row, 3, v.getBrand(), null);
+                text(row, 4, v.getApartment() == null ? "" : v.getApartment().getApartmentCode(), null);
+                text(row, 5, v.getApartment() == null ? "" : v.getApartment().getOwnerName(), null);
+                boolean active = Boolean.TRUE.equals(v.getActive());
+                text(row, 6, active ? "Đang gửi" : "Ngừng gửi", active ? styles.green : styles.red);
+            }
+            wb.write(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Không tạo được file Excel danh sách phương tiện", e);
         }
     }
 

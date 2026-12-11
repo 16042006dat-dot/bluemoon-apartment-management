@@ -48,6 +48,7 @@ import BlueMoonLoading from './components/BlueMoonLoading';
 import BlueMoonLogo from './components/BlueMoonLogo';
 import CelestialAmbientCanvas from './components/CelestialAmbientCanvas';
 import ChangePasswordModal from './components/ChangePasswordModal';
+import ProfileModal from './components/ProfileModal';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider, useThemeMode } from './context/ThemeContext';
 import { ROLES } from './utils/constants';
@@ -178,6 +179,7 @@ function MainLayout() {
   const { isDark, toggleTheme } = useThemeMode();
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [alerts, setAlerts] = useState([]);
 
@@ -258,6 +260,12 @@ function MainLayout() {
       ),
     },
     { type: 'divider' },
+    {
+      key: 'edit-profile',
+      icon: <UserIcon size={15} />,
+      label: 'Thông tin cá nhân',
+      onClick: () => setProfileOpen(true),
+    },
     {
       key: 'password',
       icon: <KeyRound size={15} />,
@@ -463,6 +471,7 @@ function MainLayout() {
         </Content>
       </Layout>
 
+      <ProfileModal open={profileOpen} onClose={() => setProfileOpen(false)} />
       <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
     </Layout>
   );
