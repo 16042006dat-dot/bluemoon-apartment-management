@@ -139,7 +139,7 @@ function MyPayments() {
       width: 245,
       render: (_, bill) => (
         <Space size="small" wrap>
-          {(bill.status !== 'PAID' || bill.amountDue === null) && (
+          {bill.status !== 'PAID' && (
             <Button size="small" type="primary" icon={<QrcodeOutlined />} onClick={() => setQrBill(bill)}>
               Thanh toán QR
             </Button>

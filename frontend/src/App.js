@@ -211,24 +211,36 @@ function MainLayout() {
       });
     } else if (user?.role === 'ADMIN') {
       setUnreadNoticeCount(0);
-      axiosClient
-        .get('/admin/feedbacks', { params: { status: 'PENDING' } })
-        .then((list) => {
-          setAlerts(
-            list.map((f) => ({
-              id: `fb-${f.id}`,
-              title: `Căn ${f.apartmentCode}: ${f.title}`,
-              desc: 'Phản ánh mới đang chờ Ban quản trị xử lý',
-              path: '/feedbacks',
-            }))
-          );
-        })
-        .catch(() => {});
+      Promise.all([
+        axiosClient.get('/admin/feedbacks', { params: { status: 'PENDING' } }).catch(() => []),
+        axiosClient.get('/admin/users', { params: { enabled: false } }).catch(() => []),
+      ]).then(([feedbackList, pendingUsers]) => {
+        const fbAlerts = feedbackList.map((f) => ({
+          id: `fb-${f.id}`,
+          title: `Phản ánh từ căn ${f.apartmentCode}: ${f.title}`,
+          desc: `${f.username} vừa gửi phản ánh chờ xử lý`,
+          path: '/feedbacks',
+        }));
+        const userAlerts = pendingUsers.map((u) => ({
+          id: `user-${u.id}`,
+          title: `Tài khoản mới chờ duyệt: ${u.fullName || u.username}`,
+          desc: `Căn hộ ${u.apartmentCode || '—'} (@${u.username})`,
+          path: '/users',
+        }));
+        setAlerts([...fbAlerts, ...userAlerts]);
+      });
     }
   };
 
   useEffect(() => {
     loadAlerts();
+    const timer = setInterval(loadAlerts, 15000);
+    const onFocus = () => loadAlerts();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.role, location.pathname]);
 
@@ -441,7 +453,12 @@ function MainLayout() {
               </button>
             </Tooltip>
 
-            <Popover content={notificationContent} trigger="click" placement="bottomRight">
+            <Popover
+              content={notificationContent}
+              trigger="click"
+              placement="bottomRight"
+              onOpenChange={(open) => open && loadAlerts()}
+            >
               <Button
                 type="text"
                 shape="circle"

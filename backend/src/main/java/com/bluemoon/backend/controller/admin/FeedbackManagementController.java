@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/** [ADMIN] API quản lý và phản hồi yêu cầu / báo sai thông tin của cư dân (US13). */
+/** [ADMIN] API quản lý và phản hồi yêu cầu / báo sai thông tin của cư dân. */
 @RestController
 @RequestMapping("/api/admin/feedbacks")
 @RequiredArgsConstructor
