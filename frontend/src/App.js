@@ -14,7 +14,9 @@ import {
   Layout,
   Menu,
   Popover,
+  Tooltip,
   Typography,
+  theme as antdTheme,
 } from 'antd';
 import {
   BarChart3,
@@ -30,8 +32,10 @@ import {
   LogOut,
   Menu as MenuIcon,
   MessageSquareText,
+  Moon,
   ReceiptText,
   ShieldCheck,
+  Sun,
   User as UserIcon,
   Users as UsersIcon,
 } from 'lucide-react';
@@ -44,6 +48,7 @@ import BlueMoonLoading from './components/BlueMoonLoading';
 import BlueMoonLogo from './components/BlueMoonLogo';
 import ChangePasswordModal from './components/ChangePasswordModal';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider, useThemeMode } from './context/ThemeContext';
 import { ROLES } from './utils/constants';
 import { formatMoney } from './utils/format';
 import ActivityLogs from './pages/ActivityLogs';
@@ -67,22 +72,40 @@ const Statistics = lazy(() => import('./pages/Statistics'));
 
 const { Header, Sider, Content } = Layout;
 
-const BLUEMOON_THEME = {
-  token: {
-    colorPrimary: '#1D4ED8',
-    colorSuccess: '#15803D',
-    colorWarning: '#D97706',
-    colorError: '#DC2626',
-    colorInfo: '#1D4ED8',
-    colorTextBase: '#14213D',
-    colorTextSecondary: '#5C677D',
-    colorBorder: '#E6D5B8',
-    colorBorderSecondary: '#F1E8D8',
-    colorBgLayout: '#FAF8F5',
-    borderRadius: 10,
-    fontFamily: "'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-  },
-};
+const buildBlueMoonTheme = (isDark) => ({
+  algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
+  token: isDark
+    ? {
+        colorPrimary: '#2563EB',
+        colorSuccess: '#22C55E',
+        colorWarning: '#F59E0B',
+        colorError: '#EF4444',
+        colorInfo: '#38BDF8',
+        colorTextBase: '#F1F5F9',
+        colorTextSecondary: '#94A3B8',
+        colorBgContainer: '#0C1B31',
+        colorBgElevated: '#102442',
+        colorBgLayout: '#050E1C',
+        colorBorder: 'rgba(212, 175, 55, 0.28)',
+        colorBorderSecondary: 'rgba(212, 175, 55, 0.14)',
+        borderRadius: 10,
+        fontFamily: "'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+      }
+    : {
+        colorPrimary: '#1D4ED8',
+        colorSuccess: '#15803D',
+        colorWarning: '#D97706',
+        colorError: '#DC2626',
+        colorInfo: '#1D4ED8',
+        colorTextBase: '#14213D',
+        colorTextSecondary: '#5C677D',
+        colorBorder: '#E6D5B8',
+        colorBorderSecondary: '#F1E8D8',
+        colorBgLayout: '#FAF8F5',
+        borderRadius: 10,
+        fontFamily: "'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+      },
+});
 
 const navIcon = (Icon) => <Icon size={18} className="bm-nav-icon" strokeWidth={1.9} />;
 
@@ -151,6 +174,7 @@ function MainLayout() {
   const isMobile = !screens.lg;
 
   const { user, logout } = useAuth();
+  const { isDark, toggleTheme } = useThemeMode();
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -223,10 +247,10 @@ function MainLayout() {
       disabled: true,
       label: (
         <Flex vertical style={{ padding: '4px 0' }}>
-          <Typography.Text strong style={{ color: '#172B4D' }}>
+          <Typography.Text strong style={{ color: 'var(--bm-text-primary)' }}>
             {displayName}
           </Typography.Text>
-          <Typography.Text style={{ fontSize: 12, color: '#8190A5' }}>
+          <Typography.Text style={{ fontSize: 12, color: 'var(--bm-text-secondary)' }}>
             @{user?.username} · {ROLES[user?.role]?.label}
           </Typography.Text>
         </Flex>
@@ -254,7 +278,7 @@ function MainLayout() {
         Thông báo ({alerts.length})
       </Typography.Text>
       {alerts.length === 0 ? (
-        <Typography.Text style={{ fontSize: 12.5, color: '#5C677D' }}>
+        <Typography.Text style={{ fontSize: 12.5, color: 'var(--bm-text-secondary)' }}>
           Không có thông báo mới. Hệ thống đang hoạt động ổn định.
         </Typography.Text>
       ) : (
@@ -266,15 +290,15 @@ function MainLayout() {
               style={{
                 padding: '8px 10px',
                 borderRadius: 10,
-                background: '#FDF8EE',
-                border: '1px solid rgba(212, 175, 55, 0.35)',
+                background: 'var(--bm-icon-cream)',
+                border: '1px solid var(--bm-gold-border)',
                 cursor: 'pointer',
               }}
             >
-              <Typography.Text strong style={{ fontSize: 12.5, display: 'block', color: '#14213D' }}>
+              <Typography.Text strong style={{ fontSize: 12.5, display: 'block', color: 'var(--bm-text-primary)' }}>
                 {a.title}
               </Typography.Text>
-              <Typography.Text style={{ fontSize: 12, color: '#5C677D' }}>{a.desc}</Typography.Text>
+              <Typography.Text style={{ fontSize: 12, color: 'var(--bm-text-secondary)' }}>{a.desc}</Typography.Text>
             </div>
           ))}
         </Flex>
@@ -322,9 +346,17 @@ function MainLayout() {
 
   return (
     <Layout className="bm-app-layout">
+      {/* Ambient Aurora + Architectural Dot Grid background */}
+      <div className="bm-ambient-canvas" aria-hidden="true">
+        <div className="bm-ambient-dots" />
+        <div className="bm-ambient-orb-a" />
+        <div className="bm-ambient-orb-b" />
+      </div>
+
       {!isMobile ? (
         <Sider
           className="bm-sider"
+          style={{ position: 'relative', zIndex: 2 }}
           collapsible
           collapsed={collapsed}
           onCollapse={setCollapsed}
@@ -348,7 +380,7 @@ function MainLayout() {
         </Drawer>
       )}
 
-      <Layout>
+      <Layout className="bm-main-shell">
         <Header className="bm-header">
           <Flex align="center" gap={12}>
             {isMobile && (
@@ -361,13 +393,25 @@ function MainLayout() {
             )}
             <Flex vertical style={{ lineHeight: 1.2 }}>
               <Breadcrumb items={breadcrumbItems} style={{ fontSize: 12 }} />
-              <Typography.Title level={5} style={{ margin: '2px 0 0', color: '#14213D', fontWeight: 700 }}>
+              <Typography.Title level={5} style={{ margin: '2px 0 0', color: 'var(--bm-text-primary)', fontWeight: 700 }}>
                 {pageMeta.title}
               </Typography.Title>
             </Flex>
           </Flex>
 
           <Flex align="center" gap={12}>
+            <Tooltip title={isDark ? 'Chuyển sang chế độ Sáng' : 'Chuyển sang chế độ Tối'}>
+              <button
+                type="button"
+                className="bm-theme-toggle"
+                onClick={toggleTheme}
+                aria-label="Chuyển chế độ sáng tối"
+              >
+                {isDark ? <Sun size={15} color="#F3E5AB" /> : <Moon size={15} color="#8A6212" />}
+                {!isMobile && <span>{isDark ? 'Sáng' : 'Tối'}</span>}
+              </button>
+            </Tooltip>
+
             <Popover content={notificationContent} trigger="click" placement="bottomRight">
               <Button
                 type="text"
@@ -375,7 +419,7 @@ function MainLayout() {
                 aria-label="Thông báo"
                 icon={
                   <Badge count={alerts.length} size="small" color="#D4AF37" offset={[-2, 2]}>
-                    <Bell size={18} color="#5C677D" />
+                    <Bell size={18} color="var(--bm-text-secondary)" />
                   </Badge>
                 }
               />
@@ -398,16 +442,16 @@ function MainLayout() {
                 </Avatar>
                 {!isMobile && (
                   <Flex vertical style={{ lineHeight: 1.2 }}>
-                    <Typography.Text strong style={{ fontSize: 13.5, color: '#14213D' }}>
+                    <Typography.Text strong style={{ fontSize: 13.5, color: 'var(--bm-text-primary)' }}>
                       {displayName}
                     </Typography.Text>
-                    <Typography.Text style={{ fontSize: 11.5, color: '#8A6212', fontWeight: 500 }}>
+                    <Typography.Text style={{ fontSize: 11.5, color: 'var(--bm-role-accent)', fontWeight: 500 }}>
                       {ROLES[user?.role]?.label}
                       {user?.role === 'ADMIN' ? ' · General Manager' : ''}
                     </Typography.Text>
                   </Flex>
                 )}
-                <ChevronDown size={15} color="#8A6212" />
+                <ChevronDown size={15} color="var(--bm-role-accent)" />
               </div>
             </Dropdown>
           </Flex>
@@ -432,9 +476,10 @@ function HomeRedirect() {
   return <Navigate to={isAuthenticated ? homePathFor(user) : '/login'} replace />;
 }
 
-function App() {
+function AppShell() {
+  const { isDark } = useThemeMode();
   return (
-    <ConfigProvider locale={viVN} theme={BLUEMOON_THEME} renderEmpty={() => <BlueMoonEmpty />}>
+    <ConfigProvider locale={viVN} theme={buildBlueMoonTheme(isDark)} renderEmpty={() => <BlueMoonEmpty />}>
       <AntApp>
         <AuthProvider>
           <BrowserRouter>
@@ -476,6 +521,14 @@ function App() {
         </AuthProvider>
       </AntApp>
     </ConfigProvider>
+  );
+}
+
+function App() {
+  return (
+    <ThemeProvider>
+      <AppShell />
+    </ThemeProvider>
   );
 }
 

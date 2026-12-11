@@ -19,10 +19,19 @@
 
   /* Warm Alabaster & Pearl Light Surfaces */
   --bm-canvas-bg: #FAF8F5;
-  --bm-card-bg: #FFFFFF;
+  --bm-card-bg: rgba(255, 255, 255, 0.9);
+  --bm-header-bg: rgba(255, 255, 255, 0.88);
   --bm-icon-cream: #FDF8EE;
   --bm-table-header: #F6F2EA;
+  --bm-table-row-border: #F3EFE7;
+  --bm-table-row-hover: #FDFBF6;
   --bm-border: rgba(212, 175, 55, 0.28);
+  --bm-dot-color: rgba(20, 33, 61, 0.065);
+  --bm-aurora-a: rgba(212, 175, 55, 0.16);
+  --bm-aurora-b: rgba(59, 130, 246, 0.11);
+  --bm-quick-bg: rgba(255, 255, 255, 0.92);
+  --bm-quick-hover-text: #8A6212;
+  --bm-role-accent: #8A6212;
 
   /* Typography & Status */
   --bm-text-primary: #14213D;
@@ -46,6 +55,30 @@
   --bm-font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
 }
 
+/* ---------------- Midnight Moonlight Dark Theme ---------------- */
+[data-theme='dark'] {
+  --bm-canvas-bg: #050E1C;
+  --bm-card-bg: rgba(12, 27, 49, 0.86);
+  --bm-header-bg: rgba(8, 20, 38, 0.86);
+  --bm-icon-cream: rgba(212, 175, 55, 0.14);
+  --bm-table-header: rgba(16, 36, 66, 0.92);
+  --bm-table-row-border: rgba(212, 175, 55, 0.12);
+  --bm-table-row-hover: rgba(212, 175, 55, 0.08);
+  --bm-border: rgba(212, 175, 55, 0.28);
+  --bm-gold-border: rgba(212, 175, 55, 0.28);
+  --bm-gold-border-strong: rgba(229, 193, 88, 0.62);
+  --bm-text-primary: #F1F5F9;
+  --bm-text-secondary: #94A3B8;
+  --bm-dot-color: rgba(243, 229, 171, 0.08);
+  --bm-aurora-a: rgba(212, 175, 55, 0.16);
+  --bm-aurora-b: rgba(56, 189, 248, 0.16);
+  --bm-card-shadow: 0 12px 32px -4px rgba(2, 6, 16, 0.5), 0 1px 3px rgba(0, 0, 0, 0.35);
+  --bm-card-shadow-hover: 0 16px 36px -4px rgba(2, 6, 16, 0.65), 0 0 0 1px rgba(229, 193, 88, 0.55);
+  --bm-quick-bg: rgba(15, 32, 58, 0.88);
+  --bm-quick-hover-text: #F3E5AB;
+  --bm-role-accent: #E5C158;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -63,17 +96,82 @@ body,
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* ---------------- Luxury Warm Alabaster Workspace Background ---------------- */
+/* ---------------- Ambient Aurora + Architectural Dot Grid Workspace ---------------- */
+@keyframes bmAuroraDriftA {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-48px, 34px, 0) scale(1.08);
+  }
+}
+
+@keyframes bmAuroraDriftB {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(52px, -36px, 0) scale(1.1);
+  }
+}
+
 .bm-app-layout {
-  background:
-    radial-gradient(900px 420px at 92% -4%, rgba(212, 175, 55, 0.09), transparent 62%),
-    radial-gradient(720px 380px at 8% 102%, rgba(11, 30, 56, 0.045), transparent 65%),
-    var(--bm-canvas-bg) !important;
+  position: relative;
+  background-color: var(--bm-canvas-bg) !important;
   min-height: 100vh;
+  transition: background-color 0.35s ease;
+}
+
+.bm-ambient-canvas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.bm-ambient-dots {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--bm-dot-color) 1.25px, transparent 1.25px);
+  background-size: 26px 26px;
+}
+
+.bm-ambient-orb-a {
+  position: absolute;
+  top: -120px;
+  right: -80px;
+  width: 640px;
+  height: 520px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--bm-aurora-a) 0%, transparent 68%);
+  filter: blur(24px);
+  animation: bmAuroraDriftA 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+.bm-ambient-orb-b {
+  position: absolute;
+  bottom: -140px;
+  left: 16%;
+  width: 680px;
+  height: 520px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--bm-aurora-b) 0%, transparent 70%);
+  filter: blur(28px);
+  animation: bmAuroraDriftB 28s ease-in-out infinite;
+  will-change: transform;
 }
 
 .ant-layout {
   background: transparent !important;
+}
+
+.bm-main-shell {
+  position: relative;
+  z-index: 1;
 }
 
 /* ---------------- Page & Card Transitions ---------------- */
@@ -92,13 +190,15 @@ body,
   animation: bmFadeSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* ---------------- Pure Pearl Cards with Champagne Gold Border ---------------- */
+/* ---------------- Frosted Pearl / Moonlight Cards with Champagne Gold Border ---------------- */
 .ant-card {
   background: var(--bm-card-bg) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-radius: var(--bm-radius-lg) !important;
   border: 1px solid var(--bm-gold-border) !important;
   box-shadow: var(--bm-card-shadow) !important;
-  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease, background-color 0.35s ease;
 }
 
 .ant-card .ant-card-head {
@@ -141,14 +241,14 @@ body,
 }
 
 .ant-btn-default:not(:disabled) {
-  border-color: #E6D5B8;
+  border-color: var(--bm-gold-border);
   color: var(--bm-text-primary);
 }
 
 .ant-btn-default:not(:disabled):hover {
   background-color: var(--bm-icon-cream) !important;
   border-color: var(--bm-gold-brass) !important;
-  color: #8A6212 !important;
+  color: var(--bm-quick-hover-text) !important;
 }
 
 /* Inputs & Selects Focus Glow */
@@ -181,13 +281,13 @@ body,
 }
 
 .ant-table-wrapper .ant-table-tbody > tr > td {
-  border-bottom: 1px solid #F3EFE7 !important;
+  border-bottom: 1px solid var(--bm-table-row-border) !important;
   color: var(--bm-text-primary);
   transition: background-color 0.15s ease;
 }
 
 .ant-table-wrapper .ant-table-tbody > tr:hover > td {
-  background: #FDFBF6 !important;
+  background: var(--bm-table-row-hover) !important;
 }
 
 /* Modals */
@@ -269,11 +369,12 @@ body,
   color: var(--bm-gold-bright);
 }
 
-/* ---------------- Pure Pearl Top Header ---------------- */
+/* ---------------- Top Header (Light Pearl / Dark Moonlight) ---------------- */
 .bm-header {
-  background: rgba(255, 255, 255, 0.94) !important;
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgba(212, 175, 55, 0.3);
+  background: var(--bm-header-bg) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--bm-gold-border);
   height: 70px !important;
   line-height: normal !important;
   padding: 0 24px !important;
@@ -283,6 +384,29 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
+  transition: background-color 0.35s ease, border-color 0.35s ease;
+}
+
+.bm-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--bm-gold-border);
+  background: var(--bm-icon-cream);
+  color: var(--bm-text-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.bm-theme-toggle:hover {
+  border-color: var(--bm-gold-primary);
+  box-shadow: 0 0 12px rgba(212, 175, 55, 0.22);
+  transform: translateY(-1px);
 }
 
 .bm-header-user {
@@ -705,8 +829,8 @@ body,
   gap: 8px;
   padding: 9px 15px;
   border-radius: 10px;
-  background: #FFFFFF;
-  border: 1px solid #E6D5B8;
+  background: var(--bm-quick-bg);
+  border: 1px solid var(--bm-gold-border);
   color: var(--bm-text-primary);
   font-weight: 500;
   font-size: 13.5px;
@@ -717,7 +841,7 @@ body,
 .bm-quick-action:hover {
   border-color: var(--bm-gold-primary);
   background: var(--bm-icon-cream);
-  color: #8A6212;
+  color: var(--bm-quick-hover-text);
   transform: translateY(-2px);
   box-shadow: 0 6px 16px rgba(212, 175, 55, 0.16);
 }
