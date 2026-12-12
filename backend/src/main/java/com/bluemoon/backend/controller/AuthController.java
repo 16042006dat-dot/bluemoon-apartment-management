@@ -1,5 +1,6 @@
 package com.bluemoon.backend.controller;
 
+import com.bluemoon.backend.dto.auth.ChangeEmailRequest;
 import com.bluemoon.backend.dto.auth.ChangePasswordRequest;
 import com.bluemoon.backend.dto.auth.ForgotPasswordResetRequest;
 import com.bluemoon.backend.dto.auth.LoginRequest;
@@ -51,10 +52,25 @@ public class AuthController {
         return authService.getProfile(authentication.getName());
     }
 
-    /** Tự cập nhật họ tên và email của tài khoản đang đăng nhập. */
+    /** Tự cập nhật họ tên, CCCD, giới tính và ảnh đại diện của tài khoản đang đăng nhập. */
     @PutMapping("/me")
     public UserSummary updateProfile(@Valid @RequestBody ProfileUpdateRequest request, Authentication authentication) {
-        return userService.updateOwnProfile(authentication.getName(), request.fullName(), request.email());
+        return userService.updateOwnProfile(authentication.getName(), request);
+    }
+
+    /** Đổi email bước 1: gửi mã OTP 6 số tới địa chỉ email mới. */
+    @PostMapping("/me/email/send-otp")
+    public Map<String, String> sendChangeEmailOtp(@Valid @RequestBody SendOtpRequest request,
+                                                  Authentication authentication) {
+        userService.sendChangeEmailOtp(authentication.getName(), request.email());
+        return Map.of("message", "Đã gửi mã OTP tới email mới, vui lòng kiểm tra hộp thư (hoặc log dev)");
+    }
+
+    /** Đổi email bước 2: xác thực mã OTP và lưu email mới. */
+    @PutMapping("/me/email")
+    public UserSummary confirmChangeEmail(@Valid @RequestBody ChangeEmailRequest request,
+                                          Authentication authentication) {
+        return userService.confirmChangeEmail(authentication.getName(), request.email(), request.otp());
     }
 
     /** Tự đổi mật khẩu, dùng cho mọi vai trò. */

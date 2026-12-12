@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Alert,
   App,
   Button,
   Card,
+  Col,
   Flex,
   Form,
   Input,
   Modal,
+  Row,
   Select,
   Skeleton,
   Space,
+  Statistic,
   Table,
   Tag,
   Typography,
@@ -27,8 +31,9 @@ import { FEEDBACK_CATEGORIES, FEEDBACK_STATUS } from './Feedbacks';
  * Trang thông tin căn hộ dành cho cư dân:
  * xem hóa đơn, thanh toán QR, lịch sử giao dịch, nhân khẩu, phương tiện và gửi phản ánh tới BQT.
  */
-function MyPayments() {
+function MyPayments({ section = 'bills' }) {
   const { message } = App.useApp();
+  const navigate = useNavigate();
   const [feedbackForm] = Form.useForm();
 
   const [apartment, setApartment] = useState(null);
@@ -158,68 +163,112 @@ function MyPayments() {
     return <Alert type="warning" showIcon title={error} />;
   }
 
+  const activeVehicleCount = vehicles.filter((v) => v.active).length;
+
   return (
     <Flex vertical gap={20}>
-      {/* Banner thông tin căn hộ */}
-      <Card>
-        {loading ? (
-          <Skeleton active paragraph={{ rows: 2 }} />
-        ) : (
-          <Flex justify="space-between" align="center" wrap gap={20}>
-            <div>
-              <Typography.Title level={3} style={{ margin: '0 0 8px' }}>
-                Căn hộ {apartment?.apartmentCode || '—'}
-              </Typography.Title>
-              <Flex gap={28} wrap>
+      {/* Banner thông tin căn hộ (chỉ hiện ở trang Tổng quan căn hộ) */}
+      {section === 'overview' && (
+        <>
+          <Card>
+            {loading ? (
+              <Skeleton active paragraph={{ rows: 2 }} />
+            ) : (
+              <Flex justify="space-between" align="center" wrap gap={20}>
                 <div>
-                  <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
-                    Tầng
-                  </Typography.Text>
-                  <Typography.Text strong style={{ fontSize: 16 }}>
-                    Tầng {apartment?.floor ?? '—'}
-                  </Typography.Text>
+                  <Typography.Title level={3} style={{ margin: '0 0 8px' }}>
+                    Căn hộ {apartment?.apartmentCode || '—'}
+                  </Typography.Title>
+                  <Flex gap={28} wrap>
+                    <div>
+                      <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
+                        Tầng
+                      </Typography.Text>
+                      <Typography.Text strong style={{ fontSize: 16 }}>
+                        Tầng {apartment?.floor ?? '—'}
+                      </Typography.Text>
+                    </div>
+                    <div>
+                      <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
+                        Diện tích
+                      </Typography.Text>
+                      <Typography.Text strong style={{ fontSize: 16 }}>
+                        {apartment?.area ?? '—'} m²
+                      </Typography.Text>
+                    </div>
+                    <div>
+                      <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
+                        Còn phải đóng ({unpaidBills.length} hóa đơn)
+                      </Typography.Text>
+                      <Typography.Text strong style={{ color: unpaidTotal > 0 ? '#DC2626' : '#15803D', fontSize: 16 }}>
+                        {formatMoney(unpaidTotal)}
+                      </Typography.Text>
+                    </div>
+                  </Flex>
                 </div>
-                <div>
-                  <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
-                    Diện tích
-                  </Typography.Text>
-                  <Typography.Text strong style={{ fontSize: 16 }}>
-                    {apartment?.area ?? '—'} m²
-                  </Typography.Text>
-                </div>
-                <div>
-                  <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
-                    Còn phải đóng ({unpaidBills.length} hóa đơn)
-                  </Typography.Text>
-                  <Typography.Text strong style={{ color: unpaidTotal > 0 ? '#DC2626' : '#15803D', fontSize: 16 }}>
-                    {formatMoney(unpaidTotal)}
-                  </Typography.Text>
-                </div>
+                <Button
+                  type="primary"
+                  icon={<MessageOutlined />}
+                  onClick={() => {
+                    feedbackForm.resetFields();
+                    feedbackForm.setFieldsValue({ category: 'RESIDENT_INFO' });
+                    setFeedbackModalOpen(true);
+                  }}
+                >
+                  Báo sai thông tin / Gửi phản ánh
+                </Button>
               </Flex>
-            </div>
-            <Button
-              type="primary"
-              icon={<MessageOutlined />}
-              onClick={() => {
-                feedbackForm.resetFields();
-                feedbackForm.setFieldsValue({ category: 'RESIDENT_INFO' });
-                setFeedbackModalOpen(true);
-              }}
-            >
-              Báo sai thông tin / Gửi phản ánh
-            </Button>
-          </Flex>
-        )}
-      </Card>
+            )}
+          </Card>
 
-      {/* Công nợ reminder */}
-      {!loading && unpaidBills.length > 0 && (
+          <Row gutter={[16, 16]}>
+            <Col xs={24} sm={12} lg={6}>
+              <Card hoverable onClick={() => navigate('/my-payments')}>
+                <Statistic
+                  title="Hóa đơn chưa đóng"
+                  value={unpaidBills.length}
+                  suffix={`/ ${bills.length}`}
+                  valueStyle={{ color: unpaidBills.length > 0 ? '#DC2626' : '#15803D' }}
+                />
+              </Card>
+            </Col>
+            <Col xs={24} sm={12} lg={6}>
+              <Card hoverable onClick={() => navigate('/my-residents')}>
+                <Statistic title="Nhân khẩu trong hộ" value={apartment?.numberOfMembers ?? 0} suffix="người" />
+              </Card>
+            </Col>
+            <Col xs={24} sm={12} lg={6}>
+              <Card hoverable onClick={() => navigate('/my-vehicles')}>
+                <Statistic title="Xe đang gửi" value={activeVehicleCount} suffix="xe" />
+              </Card>
+            </Col>
+            <Col xs={24} sm={12} lg={6}>
+              <Card hoverable onClick={() => navigate('/my-feedbacks')}>
+                <Statistic title="Phản ánh đã gửi" value={feedbacks.length} suffix="yêu cầu" />
+              </Card>
+            </Col>
+          </Row>
+        </>
+      )}
+
+      {/* Cảnh báo công nợ */}
+      {(section === 'overview' || section === 'bills') && !loading && unpaidBills.length > 0 && (
         <Alert
           type="warning"
           showIcon
           title={`Căn hộ hiện còn ${unpaidBills.length} hóa đơn chưa hoàn tất thanh toán (tổng còn thiếu ${formatMoney(unpaidTotal)}).`}
           action={
-            <Button size="small" type="primary" onClick={() => setBillStatus('UNPAID')}>
+            <Button
+              size="small"
+              type="primary"
+              onClick={() => {
+                if (section === 'overview') {
+                  navigate('/my-payments');
+                } else {
+                  setBillStatus('UNPAID');
+                }
+              }}
+            >
               Xem hóa đơn chưa đóng
             </Button>
           }
@@ -227,154 +276,163 @@ function MyPayments() {
       )}
 
       {/* Hóa đơn của tôi */}
-      <Card
-        title="Hóa đơn & Thanh toán"
-        extra={
-          <Flex gap="small" wrap>
-            <Input
-              allowClear
-              size="small"
-              prefix={<SearchOutlined />}
-              placeholder="Tìm loại phí, đợt thu..."
-              value={billKeyword}
-              onChange={(e) => setBillKeyword(e.target.value)}
-              style={{ width: 200 }}
-            />
-            <Select
-              allowClear
-              size="small"
-              placeholder="Tất cả trạng thái"
-              options={toOptions(BILL_STATUS)}
-              value={billStatus}
-              onChange={setBillStatus}
-              style={{ width: 160 }}
-            />
-          </Flex>
-        }
-      >
-        <Table
-          rowKey="id"
-          columns={billColumns}
-          dataSource={visibleBills}
-          loading={loading}
-          pagination={{ pageSize: 10 }}
-          scroll={{ x: 1020 }}
-        />
-      </Card>
+      {section === 'bills' && (
+        <Card
+          title="Hóa đơn & Thanh toán"
+          extra={
+            <Flex gap="small" wrap>
+              <Input
+                allowClear
+                size="small"
+                prefix={<SearchOutlined />}
+                placeholder="Tìm loại phí, đợt thu..."
+                value={billKeyword}
+                onChange={(e) => setBillKeyword(e.target.value)}
+                style={{ width: 200 }}
+              />
+              <Select
+                allowClear
+                size="small"
+                placeholder="Tất cả trạng thái"
+                options={toOptions(BILL_STATUS)}
+                value={billStatus}
+                onChange={setBillStatus}
+                style={{ width: 160 }}
+              />
+            </Flex>
+          }
+        >
+          <Table
+            rowKey="id"
+            columns={billColumns}
+            dataSource={visibleBills}
+            loading={loading}
+            pagination={{ pageSize: 10 }}
+            scroll={{ x: 1020 }}
+          />
+        </Card>
+      )}
 
       {/* Nhân khẩu đầy đủ thông tin */}
-      <Card title={`Nhân khẩu trong hộ (${apartment?.numberOfMembers ?? 0})`}>
-        <Table
-          rowKey="id"
-          size="small"
-          loading={loading}
-          dataSource={apartment?.residents || []}
-          pagination={false}
-          scroll={{ x: 760 }}
-          columns={[
-            { title: 'Họ tên', dataIndex: 'fullName' },
-            { title: 'Giới tính', dataIndex: 'gender', width: 90, render: (v) => v || '—' },
-            { title: 'Ngày sinh', dataIndex: 'dob', width: 115, render: (v) => formatDate(v) || '—' },
-            { title: 'Quan hệ', dataIndex: 'relation', width: 115 },
-            { title: 'Tình trạng', dataIndex: 'status', width: 120, render: renderTag(RESIDENT_STATUS) },
-            {
-              title: 'Tạm trú / Tạm vắng',
-              key: 'temp',
-              render: (_, r) =>
-                r.status === 'RESIDENT'
-                  ? '—'
-                  : r.tempStartDate || r.tempEndDate
-                  ? `${formatDate(r.tempStartDate) || '?'} – ${formatDate(r.tempEndDate) || '?'}`
-                  : 'Đang áp dụng',
-            },
-          ]}
-        />
-      </Card>
+      {section === 'residents' && (
+        <Card title={`Nhân khẩu trong hộ (${apartment?.numberOfMembers ?? 0})`}>
+          <Table
+            rowKey="id"
+            size="small"
+            loading={loading}
+            dataSource={apartment?.residents || []}
+            pagination={false}
+            scroll={{ x: 820 }}
+            columns={[
+              { title: 'Họ tên', dataIndex: 'fullName' },
+              { title: 'Giới tính', dataIndex: 'gender', width: 90, render: (v) => v || '—' },
+              { title: 'Ngày sinh', dataIndex: 'dob', width: 115, render: (v) => formatDate(v) || '—' },
+              { title: 'CCCD/CMND', dataIndex: 'idCard', width: 140, render: (v) => v || '—' },
+              { title: 'Quan hệ', dataIndex: 'relation', width: 115 },
+              { title: 'Tình trạng', dataIndex: 'status', width: 120, render: renderTag(RESIDENT_STATUS) },
+              {
+                title: 'Tạm trú / Tạm vắng',
+                key: 'temp',
+                render: (_, r) =>
+                  r.status === 'RESIDENT'
+                    ? '—'
+                    : r.tempStartDate || r.tempEndDate
+                    ? `${formatDate(r.tempStartDate) || '?'} – ${formatDate(r.tempEndDate) || '?'}`
+                    : 'Đang áp dụng',
+              },
+            ]}
+          />
+        </Card>
+      )}
 
       {/* Xe gửi */}
-      <Card title="Phương tiện gửi xe">
-        <Table
-          rowKey="id"
-          size="small"
-          loading={loading}
-          dataSource={vehicles}
-          pagination={false}
-          columns={[
-            { title: 'Biển số', dataIndex: 'licensePlate' },
-            { title: 'Loại xe', dataIndex: 'vehicleType', render: renderTag(VEHICLE_TYPES) },
-            { title: 'Hãng / mẫu', dataIndex: 'brand' },
-            { title: 'Phí / tháng', dataIndex: 'monthlyFee', align: 'right', render: formatMoney },
-            {
-              title: 'Trạng thái',
-              dataIndex: 'active',
-              render: (isActive) => (isActive ? <Tag color="green">Đang gửi</Tag> : <Tag>Ngừng gửi</Tag>),
-            },
-          ]}
-        />
-      </Card>
+      {section === 'vehicles' && (
+        <Card title="Phương tiện gửi xe">
+          <Table
+            rowKey="id"
+            size="small"
+            loading={loading}
+            dataSource={vehicles}
+            pagination={false}
+            columns={[
+              { title: 'Biển số', dataIndex: 'licensePlate' },
+              { title: 'Loại xe', dataIndex: 'vehicleType', render: renderTag(VEHICLE_TYPES) },
+              { title: 'Hãng / mẫu', dataIndex: 'brand' },
+              { title: 'Phí / tháng', dataIndex: 'monthlyFee', align: 'right', render: formatMoney },
+              {
+                title: 'Trạng thái',
+                dataIndex: 'active',
+                render: (isActive) => (isActive ? <Tag color="green">Đang gửi</Tag> : <Tag>Ngừng gửi</Tag>),
+              },
+            ]}
+          />
+        </Card>
+      )}
 
       {/* Danh sách phản ánh và yêu cầu chỉnh sửa thông tin */}
-      <Card
-        title="Phản ánh & Yêu cầu chỉnh sửa thông tin"
-        extra={
-          <Button
+      {section === 'feedbacks' && (
+        <Card
+          title="Phản ánh & Yêu cầu chỉnh sửa thông tin"
+          extra={
+            <Button
+              size="small"
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => {
+                feedbackForm.resetFields();
+                feedbackForm.setFieldsValue({ category: 'RESIDENT_INFO' });
+                setFeedbackModalOpen(true);
+              }}
+            >
+              Gửi yêu cầu mới
+            </Button>
+          }
+        >
+          <Table
+            rowKey="id"
             size="small"
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => {
-              feedbackForm.resetFields();
-              feedbackForm.setFieldsValue({ category: 'RESIDENT_INFO' });
-              setFeedbackModalOpen(true);
-            }}
-          >
-            Gửi yêu cầu mới
-          </Button>
-        }
-      >
-        <Table
-          rowKey="id"
-          size="small"
-          loading={loading}
-          dataSource={feedbacks}
-          pagination={{ pageSize: 5, hideOnSinglePage: true }}
-          columns={[
-            { title: 'Ngày gửi', dataIndex: 'createdAt', width: 150, render: formatDateTime },
-            {
-              title: 'Phân loại',
-              dataIndex: 'category',
-              width: 150,
-              render: (cat) => {
-                const meta = FEEDBACK_CATEGORIES[cat] || { label: cat, color: 'default' };
-                return <Tag color={meta.color}>{meta.label}</Tag>;
+            loading={loading}
+            dataSource={feedbacks}
+            pagination={{ pageSize: 10, hideOnSinglePage: true }}
+            columns={[
+              { title: 'Ngày gửi', dataIndex: 'createdAt', width: 150, render: formatDateTime },
+              {
+                title: 'Phân loại',
+                dataIndex: 'category',
+                width: 150,
+                render: (cat) => {
+                  const meta = FEEDBACK_CATEGORIES[cat] || { label: cat, color: 'default' };
+                  return <Tag color={meta.color}>{meta.label}</Tag>;
+                },
               },
-            },
-            {
-              title: 'Nội dung',
-              key: 'detail',
-              render: (_, f) => (
-                <div>
-                  <Typography.Text strong>{f.title}</Typography.Text>
-                  <div style={{ color: '#5C677D', fontSize: 13 }}>{f.content}</div>
-                  {f.adminReply && (
-                    <div style={{ marginTop: 4, fontSize: 12.5, color: '#15803D' }}>
-                      <b>Phản hồi Ban quản trị:</b> {f.adminReply}
-                    </div>
-                  )}
-                </div>
-              ),
-            },
-            {
-              title: 'Trạng thái',
-              dataIndex: 'status',
-              width: 115,
-              render: (st) => {
-                const meta = FEEDBACK_STATUS[st] || { label: st, color: 'default' };
-                return <Tag color={meta.color}>{meta.label}</Tag>;
+              {
+                title: 'Nội dung',
+                key: 'detail',
+                render: (_, f) => (
+                  <div>
+                    <Typography.Text strong>{f.title}</Typography.Text>
+                    <div style={{ color: '#5C677D', fontSize: 13 }}>{f.content}</div>
+                    {f.adminReply && (
+                      <div style={{ marginTop: 4, fontSize: 12.5, color: '#15803D' }}>
+                        <b>Phản hồi Ban quản trị:</b> {f.adminReply}
+                      </div>
+                    )}
+                  </div>
+                ),
               },
-            },
-          ]}
-        />
-      </Card>
+              {
+                title: 'Trạng thái',
+                dataIndex: 'status',
+                width: 115,
+                render: (st) => {
+                  const meta = FEEDBACK_STATUS[st] || { label: st, color: 'default' };
+                  return <Tag color={meta.color}>{meta.label}</Tag>;
+                },
+              },
+            ]}
+          />
+        </Card>
+      )}
 
       {/* Modal Lịch sử nộp tiền của hóa đơn */}
       <Modal

@@ -5,7 +5,7 @@ import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { useAuth } from '../context/AuthContext';
 
 /** Trang chủ theo vai trò sau khi đăng nhập. */
-const HOME_PATHS = { ADMIN: '/dashboard', ACCOUNTANT: '/fee-periods', USER: '/my-payments' };
+const HOME_PATHS = { ADMIN: '/dashboard', ACCOUNTANT: '/fee-periods', USER: '/my-apartment' };
 export const homePathFor = (user) => HOME_PATHS[user?.role] || '/login';
 
 function Login() {

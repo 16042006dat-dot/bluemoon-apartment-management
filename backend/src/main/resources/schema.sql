@@ -47,6 +47,9 @@ CREATE TABLE IF NOT EXISTS users (
     password           VARCHAR(100) NOT NULL,                -- BCrypt, không ai xem lại được
     full_name          VARCHAR(100) NULL,
     email              VARCHAR(100) NULL,
+    id_card            VARCHAR(20)  NULL,                    -- CCCD/CMND cá nhân
+    gender             VARCHAR(10)  NULL,                    -- Nam / Nữ / Khác
+    avatar_url         MEDIUMTEXT   NULL,                    -- Ảnh đại diện (URL hoặc data URL)
     role               VARCHAR(20)  NOT NULL DEFAULT 'USER', -- ADMIN / ACCOUNTANT / USER
     apartment_id       BIGINT       NULL,                    -- Căn hộ của cư dân (USER)
     enabled            BOOLEAN      NOT NULL DEFAULT TRUE,

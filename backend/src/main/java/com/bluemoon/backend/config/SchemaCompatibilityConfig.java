@@ -70,11 +70,16 @@ public class SchemaCompatibilityConfig {
         private static final Logger log = LoggerFactory.getLogger(SchemaCompatibilityMigrator.class);
 
         private static final Map<String, String> RESIDENT_EXTRA_COLUMNS = new LinkedHashMap<>();
+        private static final Map<String, String> USER_EXTRA_COLUMNS = new LinkedHashMap<>();
         static {
             RESIDENT_EXTRA_COLUMNS.put("gender", "VARCHAR(10) NULL");
             RESIDENT_EXTRA_COLUMNS.put("temp_start_date", "DATE NULL");
             RESIDENT_EXTRA_COLUMNS.put("temp_end_date", "DATE NULL");
             RESIDENT_EXTRA_COLUMNS.put("temp_note", "VARCHAR(255) NULL");
+
+            USER_EXTRA_COLUMNS.put("id_card", "VARCHAR(20) NULL");
+            USER_EXTRA_COLUMNS.put("gender", "VARCHAR(10) NULL");
+            USER_EXTRA_COLUMNS.put("avatar_url", "MEDIUMTEXT NULL");
         }
 
         private final DataSource dataSource;
@@ -94,23 +99,29 @@ public class SchemaCompatibilityConfig {
                 String catalog = conn.getCatalog();
                 String schema = conn.getSchema();
 
-                String residentsTable = findExistingTableName(meta, catalog, schema, "residents");
-                if (residentsTable == null) {
-                    return;
-                }
+                ensureColumns(conn, meta, catalog, schema, "residents", RESIDENT_EXTRA_COLUMNS);
+                ensureColumns(conn, meta, catalog, schema, "users", USER_EXTRA_COLUMNS);
+            }
+        }
 
-                Set<String> existingColumns = getExistingColumnsLowerCase(meta, catalog, schema, residentsTable);
-                for (Map.Entry<String, String> entry : RESIDENT_EXTRA_COLUMNS.entrySet()) {
-                    String columnName = entry.getKey();
-                    String columnDef = entry.getValue();
-                    if (!existingColumns.contains(columnName)) {
-                        String ddl = "ALTER TABLE " + residentsTable + " ADD COLUMN " + columnName + " " + columnDef;
-                        try (Statement stmt = conn.createStatement()) {
-                            stmt.execute(ddl);
-                        }
-                        log.info("SchemaCompatibilityMigrator: Đã tự động bổ sung cột {}.{} ({})",
-                                residentsTable, columnName, columnDef);
+        private static void ensureColumns(
+                Connection conn, DatabaseMetaData meta, String catalog, String schema,
+                String targetTable, Map<String, String> extraColumns) throws SQLException {
+            String actualTable = findExistingTableName(meta, catalog, schema, targetTable);
+            if (actualTable == null) {
+                return;
+            }
+            Set<String> existingColumns = getExistingColumnsLowerCase(meta, catalog, schema, actualTable);
+            for (Map.Entry<String, String> entry : extraColumns.entrySet()) {
+                String columnName = entry.getKey();
+                String columnDef = entry.getValue();
+                if (!existingColumns.contains(columnName)) {
+                    String ddl = "ALTER TABLE " + actualTable + " ADD COLUMN " + columnName + " " + columnDef;
+                    try (Statement stmt = conn.createStatement()) {
+                        stmt.execute(ddl);
                     }
+                    log.info("SchemaCompatibilityMigrator: Đã tự động bổ sung cột {}.{} ({})",
+                            actualTable, columnName, columnDef);
                 }
             }
         }

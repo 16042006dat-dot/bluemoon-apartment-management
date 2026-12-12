@@ -41,6 +41,18 @@ public class User {
     @Column(unique = true, length = 100)
     private String email;
 
+    /** Số CCCD / CMND của người dùng. */
+    @Column(name = "id_card", length = 20)
+    private String idCard;
+
+    /** Giới tính: Nam / Nữ / Khác. */
+    @Column(length = 10)
+    private String gender;
+
+    /** Ảnh đại diện (URL hoặc ảnh nén base64 data URL). */
+    @Column(name = "avatar_url", columnDefinition = "MEDIUMTEXT")
+    private String avatarUrl;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 20)

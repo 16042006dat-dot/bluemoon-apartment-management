@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { App as AntApp, Badge, Button, ConfigProvider, Flex, Layout, Menu, Popover, Spin, Tag, Typography } from 'antd';
+import { App as AntApp, Avatar, Badge, Button, ConfigProvider, Flex, Layout, Menu, Popover, Spin, Tag, Typography } from 'antd';
 import {
   BarChartOutlined,
   BellOutlined,
@@ -8,7 +8,6 @@ import {
   CarOutlined,
   DashboardOutlined,
   DollarOutlined,
-  FileTextOutlined,
   HistoryOutlined,
   HomeOutlined,
   KeyOutlined,
@@ -67,7 +66,13 @@ const MENUS = {
     { key: '/activity-logs', icon: <HistoryOutlined />, label: 'Nhật ký' },
   ],
   ACCOUNTANT: FEE_MENU,
-  USER: [{ key: '/my-payments', icon: <FileTextOutlined />, label: 'Căn hộ của tôi' }],
+  USER: [
+    { key: '/my-apartment', icon: <HomeOutlined />, label: 'Căn hộ của tôi' },
+    { key: '/my-payments', icon: <DollarOutlined />, label: 'Hóa đơn & Thanh toán' },
+    { key: '/my-residents', icon: <TeamOutlined />, label: 'Nhân khẩu' },
+    { key: '/my-vehicles', icon: <CarOutlined />, label: 'Xe gửi' },
+    { key: '/my-feedbacks', icon: <MessageOutlined />, label: 'Phản ánh' },
+  ],
 };
 
 /**
@@ -253,15 +258,21 @@ function MainLayout() {
                   }
                 />
               </Popover>
+              <Avatar
+                size={30}
+                src={user?.avatarUrl || undefined}
+                icon={!user?.avatarUrl ? <UserOutlined /> : undefined}
+                style={{ backgroundColor: '#1677ff' }}
+              />
               <Typography.Text strong>{user?.fullName || user?.username}</Typography.Text>
               <Tag color={ROLES[user?.role]?.color}>{ROLES[user?.role]?.label}</Tag>
-              <Button icon={<UserOutlined />} onClick={() => setProfileOpen(true)}>
+              <Button size="small" icon={<UserOutlined />} onClick={() => setProfileOpen(true)}>
                 Thông tin cá nhân
               </Button>
-              <Button icon={<KeyOutlined />} onClick={() => setPasswordOpen(true)}>
+              <Button size="small" icon={<KeyOutlined />} onClick={() => setPasswordOpen(true)}>
                 Đổi mật khẩu
               </Button>
-              <Button icon={<LogoutOutlined />} onClick={handleLogout}>
+              <Button size="small" icon={<LogoutOutlined />} onClick={handleLogout}>
                 Đăng xuất
               </Button>
             </Flex>
@@ -319,7 +330,11 @@ function App() {
 
               <Route element={<ProtectedRoute roles={['USER']} />}>
                 <Route element={<MainLayout />}>
-                  <Route path="/my-payments" element={<MyPayments />} />
+                  <Route path="/my-apartment" element={<MyPayments section="overview" />} />
+                  <Route path="/my-payments" element={<MyPayments section="bills" />} />
+                  <Route path="/my-residents" element={<MyPayments section="residents" />} />
+                  <Route path="/my-vehicles" element={<MyPayments section="vehicles" />} />
+                  <Route path="/my-feedbacks" element={<MyPayments section="feedbacks" />} />
                 </Route>
               </Route>
 

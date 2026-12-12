@@ -1,18 +1,21 @@
 package com.bluemoon.backend.service;
 
 import com.bluemoon.backend.dto.apartment.ApartmentDetail;
+import com.bluemoon.backend.dto.auth.ProfileUpdateRequest;
 import com.bluemoon.backend.dto.bill.BillDetail;
 import com.bluemoon.backend.dto.bill.BillFilter;
 import com.bluemoon.backend.dto.bill.BillSummary;
 import com.bluemoon.backend.dto.user.*;
 import com.bluemoon.backend.dto.vehicle.VehicleFilter;
 import com.bluemoon.backend.dto.vehicle.VehicleSummary;
+import com.bluemoon.backend.entity.Resident;
 import com.bluemoon.backend.entity.User;
 import com.bluemoon.backend.enums.Role;
 import com.bluemoon.backend.exception.BadRequestException;
 import com.bluemoon.backend.exception.ConflictException;
 import com.bluemoon.backend.exception.NotFoundException;
 import com.bluemoon.backend.mapper.UserMapper;
+import com.bluemoon.backend.repository.ResidentRepository;
 import com.bluemoon.backend.repository.UserRepository;
 import com.bluemoon.backend.util.SearchUtil;
 import lombok.RequiredArgsConstructor;
@@ -30,10 +33,12 @@ import java.util.Locale;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final ResidentRepository residentRepository;
     private final ApartmentService apartmentService;
     private final BillService billService;
     private final VehicleService vehicleService;
     private final PasswordEncoder passwordEncoder;
+    private final OtpService otpService;
     private final UserMapper mapper;
     private final ActivityLogService activityLogService;
 
@@ -114,13 +119,117 @@ public class UserService {
         activityLogService.recordForUser(username, "CHANGE_PASSWORD", "AUTH", "Đổi mật khẩu tài khoản");
     }
 
-    /** Tự cập nhật họ tên và email của tài khoản đang đăng nhập. */
-    public UserSummary updateOwnProfile(String username, String fullName, String rawEmail) {
+    /** Tự cập nhật họ tên, CCCD, giới tính và ảnh đại diện; với cư dân tự đồng bộ CCCD & giới tính sang bảng nhân khẩu. */
+    public UserSummary updateOwnProfile(String username, ProfileUpdateRequest request) {
         User user = findByUsername(username);
-        Long apartmentId = user.getApartment() == null ? null : user.getApartment().getId();
-        applyProfile(user, fullName, rawEmail, apartmentId);
+        String avatar = SearchUtil.trimToNull(request.avatarUrl());
+        if (avatar != null
+                && !avatar.startsWith("data:image/")
+                && !avatar.startsWith("https://")
+                && !avatar.startsWith("http://")) {
+            throw new BadRequestException("Định dạng ảnh đại diện không hợp lệ");
+        }
+        String newIdCard = SearchUtil.trimToNull(request.idCard());
+        String newGender = SearchUtil.trimToNull(request.gender());
+
+        if (user.getRole() == Role.USER) {
+            Resident matched = findMatchingResident(user);
+            if (matched != null) {
+                if (newIdCard != null && residentRepository.existsByIdCardAndIdNot(newIdCard, matched.getId())) {
+                    throw new ConflictException("Số CCCD/CMND đã tồn tại trong hệ thống: " + newIdCard);
+                }
+                matched.setIdCard(newIdCard);
+                matched.setGender(newGender);
+                residentRepository.save(matched);
+            }
+        }
+
+        user.setFullName(SearchUtil.trimToNull(request.fullName()));
+        user.setIdCard(newIdCard);
+        user.setGender(newGender);
+        user.setAvatarUrl(avatar);
         activityLogService.recordForUser(username, "UPDATE", "USER", "Cập nhật thông tin cá nhân");
-        return mapper.toSummary(user);
+        return toProfileSummary(user);
+    }
+
+    /** Bước 1 đổi email: kiểm tra email mới hợp lệ, chưa trùng và gửi mã OTP tới email mới. */
+    @Transactional(readOnly = true)
+    public void sendChangeEmailOtp(String username, String rawEmail) {
+        User user = findByUsername(username);
+        String email = normalizeEmail(rawEmail);
+        if (email.equalsIgnoreCase(user.getEmail())) {
+            throw new BadRequestException("Email mới trùng với email hiện tại");
+        }
+        if (userRepository.existsByEmail(email)) {
+            throw new ConflictException("Email đã được tài khoản khác sử dụng: " + email);
+        }
+        otpService.sendOtp(email);
+    }
+
+    /** Bước 2 đổi email: xác thực mã OTP đã gửi tới email mới rồi lưu thay đổi. */
+    public UserSummary confirmChangeEmail(String username, String rawEmail, String otp) {
+        User user = findByUsername(username);
+        String email = normalizeEmail(rawEmail);
+        if (email.equalsIgnoreCase(user.getEmail())) {
+            throw new BadRequestException("Email mới trùng với email hiện tại");
+        }
+        if (userRepository.existsByEmail(email)) {
+            throw new ConflictException("Email đã được tài khoản khác sử dụng: " + email);
+        }
+        otpService.verifyOtp(email, otp);
+        user.setEmail(email);
+        activityLogService.recordForUser(username, "UPDATE", "USER", "Đổi email cá nhân sang " + email);
+        return toProfileSummary(user);
+    }
+
+    /**
+     * Trả thông tin tài khoản kèm CCCD và giới tính đồng bộ với hồ sơ nhân khẩu (với cư dân).
+     */
+    @Transactional(readOnly = true)
+    public UserSummary toProfileSummary(User user) {
+        UserSummary base = mapper.toSummary(user);
+        Resident matched = findMatchingResident(user);
+        if (matched == null) {
+            return base;
+        }
+        return new UserSummary(
+                base.id(),
+                base.username(),
+                base.fullName(),
+                base.email(),
+                matched.getIdCard() != null ? matched.getIdCard() : base.idCard(),
+                matched.getGender() != null ? matched.getGender() : base.gender(),
+                base.avatarUrl(),
+                base.role(),
+                base.apartmentId(),
+                base.apartmentCode(),
+                base.enabled()
+        );
+    }
+
+    private Resident findMatchingResident(User user) {
+        if (user.getRole() != Role.USER || user.getApartment() == null) {
+            return null;
+        }
+        List<Resident> members = residentRepository.findByApartmentIdOrderByIdAsc(user.getApartment().getId());
+        if (members.isEmpty()) {
+            return null;
+        }
+        return members.stream()
+                .filter(r -> user.getFullName() != null && user.getFullName().equalsIgnoreCase(r.getFullName()))
+                .findFirst()
+                .orElseGet(() -> members.stream()
+                        .filter(Resident::isHeadOfHousehold)
+                        .findFirst()
+                        .orElse(members.get(0)));
+    }
+
+    private static String normalizeEmail(String rawEmail) {
+        String email = SearchUtil.trimToNull(rawEmail);
+        if (email == null) {
+            throw new BadRequestException("Vui lòng nhập email mới");
+        }
+        return email.toLowerCase(Locale.ROOT);
     }
 
     // ----------------------------- Cho USER (cư dân) -----------------------------
