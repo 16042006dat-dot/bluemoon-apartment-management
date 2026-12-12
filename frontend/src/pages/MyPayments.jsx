@@ -20,7 +20,10 @@ import {
   Typography,
 } from 'antd';
 import { HistoryOutlined, MessageOutlined, PlusOutlined, PrinterOutlined, QrcodeOutlined, SearchOutlined } from '@ant-design/icons';
+import { Sparkles } from 'lucide-react';
 import axiosClient from '../api/axiosClient';
+import DynamicSkyBannerBackdrop from '../components/DynamicSkyBannerBackdrop';
+import MoonOrbit3D from '../components/MoonOrbit3D';
 import ReceiptModal from '../components/ReceiptModal';
 import VietQrModal from '../components/VietQrModal';
 import { formatDate, formatDateTime, formatMoney } from '../utils/format';
@@ -179,56 +182,69 @@ function MyPayments({ section = 'bills' }) {
       {/* Banner thông tin căn hộ (chỉ hiện ở trang Tổng quan căn hộ) */}
       {section === 'overview' && (
         <>
-          <Card>
+          <div className="bm-welcome-banner">
+            <DynamicSkyBannerBackdrop />
             {loading ? (
               <Skeleton active paragraph={{ rows: 2 }} />
             ) : (
-              <Flex justify="space-between" align="center" wrap gap={20}>
+              <Flex justify="space-between" align="center" wrap gap={20} style={{ position: 'relative', zIndex: 2 }}>
                 <div>
-                  <Typography.Title level={3} style={{ margin: '0 0 8px' }}>
+                  <div className="bm-welcome-pill">
+                    <Sparkles size={13} color="#E5C158" />
+                    <span>BLUEMOON RESIDENCE</span>
+                  </div>
+                  <Typography.Title level={2} className="bm-welcome-title">
                     Căn hộ {apartment?.apartmentCode || '—'}
                   </Typography.Title>
-                  <Flex gap={28} wrap>
+                  <Flex gap={28} wrap style={{ marginTop: 12 }}>
                     <div>
-                      <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
+                      <Typography.Text style={{ color: 'rgba(226, 232, 240, 0.78)', fontSize: 12, display: 'block' }}>
                         Tầng
                       </Typography.Text>
-                      <Typography.Text strong style={{ fontSize: 16 }}>
+                      <Typography.Text strong style={{ color: '#FFFFFF', fontSize: 16 }}>
                         Tầng {apartment?.floor ?? '—'}
                       </Typography.Text>
                     </div>
                     <div>
-                      <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
+                      <Typography.Text style={{ color: 'rgba(226, 232, 240, 0.78)', fontSize: 12, display: 'block' }}>
                         Diện tích
                       </Typography.Text>
-                      <Typography.Text strong style={{ fontSize: 16 }}>
+                      <Typography.Text strong style={{ color: '#FFFFFF', fontSize: 16 }}>
                         {apartment?.area ?? '—'} m²
                       </Typography.Text>
                     </div>
                     <div>
-                      <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
+                      <Typography.Text style={{ color: 'rgba(226, 232, 240, 0.78)', fontSize: 12, display: 'block' }}>
                         Còn phải đóng ({unpaidBills.length} hóa đơn)
                       </Typography.Text>
-                      <Typography.Text strong style={{ color: unpaidTotal > 0 ? '#DC2626' : '#15803D', fontSize: 16 }}>
+                      <Typography.Text strong style={{ color: unpaidTotal > 0 ? '#FCA5A5' : '#86EFAC', fontSize: 16 }}>
                         {formatMoney(unpaidTotal)}
                       </Typography.Text>
                     </div>
                   </Flex>
+                  <div style={{ marginTop: 16 }}>
+                    <Button
+                      icon={<MessageOutlined />}
+                      onClick={() => {
+                        feedbackForm.resetFields();
+                        feedbackForm.setFieldsValue({ category: 'RESIDENT_INFO' });
+                        setFeedbackModalOpen(true);
+                      }}
+                      style={{
+                        background: 'rgba(6, 17, 33, 0.42)',
+                        borderColor: 'rgba(243, 229, 171, 0.55)',
+                        color: '#F3E5AB',
+                        backdropFilter: 'blur(6px)',
+                      }}
+                    >
+                      Báo sai thông tin / Gửi phản ánh
+                    </Button>
+                  </div>
                 </div>
-                <Button
-                  type="primary"
-                  icon={<MessageOutlined />}
-                  onClick={() => {
-                    feedbackForm.resetFields();
-                    feedbackForm.setFieldsValue({ category: 'RESIDENT_INFO' });
-                    setFeedbackModalOpen(true);
-                  }}
-                >
-                  Báo sai thông tin / Gửi phản ánh
-                </Button>
+                <MoonOrbit3D size={155} interactive={false} />
               </Flex>
             )}
-          </Card>
+          </div>
 
           <Row gutter={[16, 16]}>
             <Col xs={24} sm={12} lg={6}>

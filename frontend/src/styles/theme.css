@@ -1,0 +1,920 @@
+/* Hệ thống giao diện và biến màu dùng chung cho toàn bộ ứng dụng BlueMoon */
+
+:root {
+  /* Màu nền tối dùng cho sidebar và các khối nhấn */
+  --bm-obsidian: #061121;
+  --bm-royal-navy: #0B1E38;
+  --bm-navy-elevated: #112A4A;
+
+  /* Champagne Gold & Metallic Accents */
+  --bm-gold-primary: #D4AF37;
+  --bm-gold-brass: #C5A059;
+  --bm-gold-bright: #E5C158;
+  --bm-gold-glow: #F3E5AB;
+  --bm-gold-border: rgba(212, 175, 55, 0.35);
+  --bm-gold-border-strong: rgba(229, 193, 88, 0.65);
+
+  /* Warm Alabaster & Pearl Light Surfaces */
+  --bm-canvas-bg: #FAF8F5;
+  --bm-card-bg: rgba(255, 255, 255, 0.94);
+  --bm-header-bg: rgba(255, 255, 255, 0.9);
+  --bm-icon-cream: #FDF8EE;
+  --bm-table-header: #F6F2EA;
+  --bm-table-row-border: #F3EFE7;
+  --bm-table-row-hover: #FDFBF6;
+  --bm-border: rgba(212, 175, 55, 0.28);
+  --bm-orbit-stroke: rgba(197, 160, 89, 0.34);
+  --bm-orbit-stroke-soft: rgba(197, 160, 89, 0.2);
+  --bm-dust-color: #C5A059;
+  --bm-aurora-a: rgba(212, 175, 55, 0.14);
+  --bm-aurora-b: rgba(59, 130, 246, 0.08);
+  --bm-quick-bg: rgba(255, 255, 255, 0.94);
+  --bm-quick-hover-text: #8A6212;
+  --bm-role-accent: #8A6212;
+
+  /* Typography & Status */
+  --bm-text-primary: #14213D;
+  --bm-text-secondary: #5C677D;
+  --bm-sapphire: #1D4ED8;
+  --bm-emerald: #15803D;
+  --bm-emerald-bg: #DCFCE7;
+  --bm-warning: #D97706;
+  --bm-crimson: #DC2626;
+  --bm-crimson-bg: #FEE2E2;
+
+  /* Radii & Shadows */
+  --bm-radius-sm: 10px;
+  --bm-radius-md: 14px;
+  --bm-radius-lg: 16px;
+  --bm-radius-xl: 24px;
+  --bm-card-shadow: 0 8px 24px -4px rgba(20, 33, 61, 0.05), 0 1px 3px rgba(20, 33, 61, 0.03);
+  --bm-card-shadow-hover: 0 14px 32px -4px rgba(20, 33, 61, 0.09), 0 0 0 1px rgba(212, 175, 55, 0.48);
+  --bm-gold-shadow: 0 0 18px rgba(212, 175, 55, 0.24);
+  --bm-font: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --bm-font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
+}
+
+/* ---------------- Midnight Moonlight Dark Theme ---------------- */
+[data-theme='dark'] {
+  --bm-canvas-bg: #06101F;
+  --bm-card-bg: rgba(13, 29, 53, 0.94);
+  --bm-header-bg: rgba(8, 20, 38, 0.92);
+  --bm-icon-cream: rgba(212, 175, 55, 0.16);
+  --bm-table-header: rgba(18, 41, 74, 0.96);
+  --bm-table-row-border: rgba(212, 175, 55, 0.15);
+  --bm-table-row-hover: rgba(212, 175, 55, 0.1);
+  --bm-border: rgba(212, 175, 55, 0.3);
+  --bm-gold-border: rgba(212, 175, 55, 0.3);
+  --bm-gold-border-strong: rgba(229, 193, 88, 0.65);
+  --bm-text-primary: #F8FAFC;
+  --bm-text-secondary: #CBD5E1;
+  --bm-orbit-stroke: rgba(243, 229, 171, 0.26);
+  --bm-orbit-stroke-soft: rgba(147, 197, 253, 0.16);
+  --bm-dust-color: #F3E5AB;
+  --bm-aurora-a: rgba(212, 175, 55, 0.14);
+  --bm-aurora-b: rgba(56, 189, 248, 0.12);
+  --bm-card-shadow: 0 12px 32px -4px rgba(2, 6, 16, 0.55), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --bm-card-shadow-hover: 0 16px 36px -4px rgba(2, 6, 16, 0.7), 0 0 0 1px rgba(229, 193, 88, 0.58);
+  --bm-quick-bg: rgba(16, 35, 64, 0.92);
+  --bm-quick-hover-text: #F3E5AB;
+  --bm-role-accent: #F3E5AB;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+  background-color: var(--bm-canvas-bg);
+  color: var(--bm-text-primary);
+  font-family: var(--bm-font);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ---------------- BlueMoon Celestial Orbits & Moonlight Dust Background ---------------- */
+@keyframes bmDustFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.9);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translate3d(10px, -18px, 0) scale(1.25);
+    opacity: 0.85;
+  }
+}
+
+@keyframes bmArcBreathe {
+  0%,
+  100% {
+    transform: rotate(0deg);
+    opacity: 0.85;
+  }
+  50% {
+    transform: rotate(2.5deg);
+    opacity: 1;
+  }
+}
+
+.bm-app-layout {
+  position: relative;
+  background-color: var(--bm-canvas-bg) !important;
+  min-height: 100vh;
+  transition: background-color 0.35s ease;
+}
+
+.bm-ambient-canvas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.bm-celestial-corner-tr {
+  position: absolute;
+  top: -130px;
+  right: -100px;
+  width: 520px;
+  height: 440px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--bm-aurora-a) 0%, transparent 68%);
+  filter: blur(22px);
+}
+
+.bm-celestial-corner-bl {
+  position: absolute;
+  bottom: -140px;
+  left: 12%;
+  width: 560px;
+  height: 440px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--bm-aurora-b) 0%, transparent 70%);
+  filter: blur(26px);
+}
+
+.bm-celestial-arc-slow {
+  animation: bmArcBreathe 18s ease-in-out infinite;
+}
+
+.bm-celestial-arc-reverse {
+  animation: bmArcBreathe 22s ease-in-out infinite reverse;
+}
+
+.bm-celestial-dust {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--bm-dust-color);
+  box-shadow: 0 0 8px var(--bm-dust-color);
+  animation: bmDustFloat ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.ant-layout {
+  background: transparent !important;
+}
+
+.bm-main-shell {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------------- Page & Card Transitions ---------------- */
+@keyframes bmFadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.bm-page-enter {
+  animation: bmFadeSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ---------------- Frosted Pearl / Moonlight Cards with Champagne Gold Border ---------------- */
+.ant-card {
+  background: var(--bm-card-bg) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-radius: var(--bm-radius-lg) !important;
+  border: 1px solid var(--bm-gold-border) !important;
+  box-shadow: var(--bm-card-shadow) !important;
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease, background-color 0.35s ease;
+}
+
+.ant-card .ant-card-head {
+  border-bottom: 1px solid rgba(212, 175, 55, 0.2) !important;
+}
+
+.ant-card .ant-card-head-title {
+  color: var(--bm-text-primary);
+  font-weight: 600;
+}
+
+.ant-card.bm-kpi-card {
+  cursor: pointer;
+}
+
+.ant-card.bm-kpi-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--bm-card-shadow-hover) !important;
+  border-color: var(--bm-gold-border-strong) !important;
+}
+
+/* Primary Buttons: Sapphire Royal + Subtle Champagne Gold Shimmer */
+.ant-btn-primary:not(:disabled) {
+  background: linear-gradient(135deg, #1D4ED8 0%, #163EA8 55%, #2563EB 100%) !important;
+  background-size: 200% 200% !important;
+  border: 1px solid rgba(229, 193, 88, 0.45) !important;
+  box-shadow: 0 4px 14px rgba(29, 78, 216, 0.24);
+  transition: all 0.25s ease !important;
+}
+
+.ant-btn-primary:not(:disabled):hover {
+  background-position: 100% 0 !important;
+  border-color: rgba(243, 229, 171, 0.8) !important;
+  box-shadow: 0 8px 22px rgba(29, 78, 216, 0.32), 0 0 12px rgba(212, 175, 55, 0.24) !important;
+  transform: translateY(-1px);
+}
+
+.ant-btn-primary:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+.ant-btn-default:not(:disabled) {
+  border-color: var(--bm-gold-border);
+  color: var(--bm-text-primary);
+}
+
+.ant-btn-default:not(:disabled):hover {
+  background-color: var(--bm-icon-cream) !important;
+  border-color: var(--bm-gold-brass) !important;
+  color: var(--bm-quick-hover-text) !important;
+}
+
+/* Inputs & Selects Focus Glow */
+.ant-input:focus,
+.ant-input-affix-wrapper-focused,
+.ant-select-focused .ant-select-selector,
+.ant-picker-focused,
+.ant-input-number-focused {
+  border-color: var(--bm-gold-primary) !important;
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.16) !important;
+}
+
+/* Bảng dữ liệu */
+.ant-table-wrapper .ant-table {
+  border-radius: var(--bm-radius-md);
+  overflow: hidden;
+  background: var(--bm-card-bg);
+}
+
+.ant-table-wrapper .ant-table-thead > tr > th {
+  background: var(--bm-table-header) !important;
+  color: var(--bm-text-secondary) !important;
+  font-weight: 600 !important;
+  font-size: 12px !important;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.28) !important;
+  padding-top: 13px !important;
+  padding-bottom: 13px !important;
+}
+
+.ant-table-wrapper .ant-table-tbody > tr > td {
+  border-bottom: 1px solid var(--bm-table-row-border) !important;
+  color: var(--bm-text-primary);
+  transition: background-color 0.15s ease;
+}
+
+.ant-table-wrapper .ant-table-tbody > tr:hover > td {
+  background: var(--bm-table-row-hover) !important;
+}
+
+/* Modals */
+.ant-modal .ant-modal-content {
+  border-radius: 20px !important;
+  border: 1px solid var(--bm-gold-border) !important;
+  box-shadow: 0 24px 60px rgba(6, 17, 33, 0.2) !important;
+  padding: 24px !important;
+}
+
+.ant-tag {
+  border-radius: 999px !important;
+  padding-inline: 10px !important;
+  font-weight: 500;
+}
+
+/* ---------------- Midnight Obsidian Sidebar ---------------- */
+.bm-sider {
+  background: linear-gradient(180deg, #061121 0%, #0B1E38 62%, #071528 100%) !important;
+  box-shadow: 4px 0 28px rgba(6, 17, 33, 0.2);
+  border-right: 1px solid rgba(212, 175, 55, 0.22);
+}
+
+.bm-sider .ant-layout-sider-trigger {
+  background: rgba(6, 17, 33, 0.96) !important;
+  border-top: 1px solid rgba(212, 175, 55, 0.2);
+  color: var(--bm-gold-glow);
+}
+
+.bm-sider-brand {
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.2);
+  cursor: pointer;
+}
+
+.bm-sider-menu.ant-menu-dark {
+  background: transparent !important;
+  padding: 14px 10px;
+}
+
+.bm-sider-menu.ant-menu-dark .ant-menu-item {
+  height: 44px;
+  line-height: 44px;
+  margin-bottom: 5px;
+  border-radius: 12px !important;
+  color: rgba(226, 232, 240, 0.8) !important;
+  border: 1px solid transparent;
+  transition: all 0.2s ease !important;
+}
+
+.bm-sider-menu.ant-menu-dark .ant-menu-item .bm-nav-icon {
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.bm-sider-menu.ant-menu-dark .ant-menu-item:hover {
+  color: #FFFFFF !important;
+  background: rgba(212, 175, 55, 0.1) !important;
+  border-color: rgba(212, 175, 55, 0.22);
+}
+
+.bm-sider-menu.ant-menu-dark .ant-menu-item:hover .bm-nav-icon {
+  transform: translateX(2px);
+  color: var(--bm-gold-bright);
+}
+
+.bm-sider-menu.ant-menu-dark .ant-menu-item-selected {
+  background: linear-gradient(90deg, rgba(29, 78, 216, 0.45) 0%, rgba(11, 30, 56, 0.88) 100%) !important;
+  color: #FFFFFF !important;
+  font-weight: 600;
+  border: 1px solid var(--bm-gold-border-strong) !important;
+  box-shadow: var(--bm-gold-shadow);
+}
+
+.bm-sider-menu.ant-menu-dark .ant-menu-item-selected .bm-nav-icon {
+  color: var(--bm-gold-bright);
+}
+
+/* ---------------- Top Header (Light Pearl / Dark Moonlight) ---------------- */
+.bm-header {
+  background: var(--bm-header-bg) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--bm-gold-border);
+  height: 70px !important;
+  line-height: normal !important;
+  padding: 0 24px !important;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: background-color 0.35s ease, border-color 0.35s ease;
+}
+
+.bm-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--bm-gold-border);
+  background: var(--bm-icon-cream);
+  color: var(--bm-text-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.bm-theme-toggle:hover {
+  border-color: var(--bm-gold-primary);
+  box-shadow: 0 0 12px rgba(212, 175, 55, 0.22);
+  transform: translateY(-1px);
+}
+
+.bm-header-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px 5px 6px;
+  border-radius: 999px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.2s ease;
+}
+
+.bm-header-user:hover {
+  background: var(--bm-icon-cream);
+  border-color: var(--bm-gold-border);
+}
+
+/* ---------------- Trang đăng nhập / đăng ký / quên mật khẩu ---------------- */
+.bm-auth-shell {
+  position: relative;
+  min-height: 100vh;
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 78% 22%, #14325B 0%, #0B1E38 42%, #061121 80%, #030A14 100%);
+  padding: 24px;
+}
+
+.bm-auth-container {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  max-width: 1140px;
+  display: grid;
+  grid-template-columns: minmax(340px, 445px) 1fr;
+  gap: 52px;
+  align-items: center;
+}
+
+.bm-glass-card {
+  background: rgba(255, 255, 255, 0.93);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  border-radius: var(--bm-radius-xl);
+  box-shadow: 0 28px 70px rgba(3, 10, 20, 0.55), 0 0 24px rgba(212, 175, 55, 0.14);
+  padding: 34px 32px;
+  animation: bmFadeSlideUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.bm-auth-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  color: #FFFFFF;
+  padding: 16px 24px 96px;
+}
+
+.bm-auth-hero-title {
+  font-family: var(--bm-font-serif);
+  color: #F3E5AB !important;
+  font-size: 34px !important;
+  font-weight: 700 !important;
+  margin: 12px 0 10px !important;
+  letter-spacing: 0.01em;
+  text-shadow: 0 4px 22px rgba(3, 10, 20, 0.85);
+}
+
+.bm-auth-hero-sub {
+  color: rgba(241, 245, 249, 0.92);
+  font-size: 14.5px;
+  max-width: 440px;
+  line-height: 1.7;
+  padding: 12px 20px;
+  border-radius: 14px;
+  background: rgba(6, 17, 33, 0.56);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(212, 175, 55, 0.22);
+  text-shadow: 0 2px 10px rgba(3, 10, 20, 0.75);
+}
+
+/* ---------------- Banner đầu trang Dashboard và Cổng Cư dân ---------------- */
+.bm-welcome-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  background: linear-gradient(125deg, #061121 0%, #0B1E38 55%, #112C50 100%);
+  padding: 28px 34px;
+  color: #FFFFFF;
+  box-shadow: 0 18px 42px rgba(6, 17, 33, 0.22);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+}
+
+.bm-welcome-banner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 86% 32%, rgba(212, 175, 55, 0.18), transparent 48%),
+    radial-gradient(circle at 70% 100%, rgba(29, 78, 216, 0.2), transparent 55%);
+  pointer-events: none;
+}
+
+.bm-welcome-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 13px;
+  border-radius: 999px;
+  background: rgba(212, 175, 55, 0.14);
+  border: 1px solid rgba(243, 229, 171, 0.42);
+  color: var(--bm-gold-glow);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  margin-bottom: 10px;
+}
+
+.bm-welcome-title {
+  font-family: var(--bm-font-serif);
+  color: var(--bm-gold-bright) !important;
+  margin: 4px 0 8px !important;
+  letter-spacing: 0.01em;
+}
+
+/* ---------------- Golden Orbit 3D Moon Animations ---------------- */
+@keyframes bmFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes bmTwinkle {
+  0% {
+    opacity: 0.42;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes bmOrbitRotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.bm-moon-stage {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  animation: bmFloat 7s ease-in-out infinite;
+  will-change: transform;
+  user-select: none;
+}
+
+.bm-star-pulse {
+  animation: bmTwinkle 3.6s ease-in-out infinite alternate;
+  transform-origin: center;
+}
+
+.bm-star {
+  position: absolute;
+  border-radius: 50%;
+  background: #F3E5AB;
+  animation: bmTwinkle 3.8s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+/* ---------------- Living Animated Night City (Auth Backdrop) ---------------- */
+@keyframes bmCarRight {
+  0% {
+    transform: translateX(-180px);
+  }
+  100% {
+    transform: translateX(1620px);
+  }
+}
+
+@keyframes bmCarLeft {
+  0% {
+    transform: translateX(1620px);
+  }
+  100% {
+    transform: translateX(-180px);
+  }
+}
+
+@keyframes bmCloudDrift {
+  0% {
+    transform: translateX(-8%);
+  }
+  50% {
+    transform: translateX(8%);
+  }
+  100% {
+    transform: translateX(-8%);
+  }
+}
+
+@keyframes bmShootingStar {
+  0%,
+  72% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(-24deg) scaleX(0.3);
+  }
+  78% {
+    opacity: 0.95;
+    transform: translate3d(-120px, 54px, 0) rotate(-24deg) scaleX(1);
+  }
+  86%,
+  100% {
+    opacity: 0;
+    transform: translate3d(-320px, 144px, 0) rotate(-24deg) scaleX(0.4);
+  }
+}
+
+@keyframes bmWindowBreath {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.92;
+  }
+}
+
+@keyframes bmLampPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+@keyframes bmWaterShimmer {
+  0%,
+  100% {
+    opacity: 0.22;
+    transform: scaleX(0.92);
+  }
+  50% {
+    opacity: 0.52;
+    transform: scaleX(1.08);
+  }
+}
+
+.bm-car-right {
+  animation: bmCarRight linear infinite;
+  will-change: transform;
+}
+
+.bm-car-left {
+  animation: bmCarLeft linear infinite;
+  will-change: transform;
+}
+
+.bm-cloud-drift {
+  animation: bmCloudDrift 36s ease-in-out infinite;
+  will-change: transform;
+}
+
+.bm-shooting-star {
+  position: absolute;
+  width: 110px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(243, 229, 171, 0.95), rgba(212, 175, 55, 0.4), transparent);
+  box-shadow: 0 0 10px rgba(243, 229, 171, 0.7);
+  animation: bmShootingStar 9.5s ease-out infinite;
+  pointer-events: none;
+}
+
+.bm-window-live {
+  animation: bmWindowBreath ease-in-out infinite;
+}
+
+.bm-lamp-glow {
+  animation: bmLampPulse 3.4s ease-in-out infinite;
+}
+
+.bm-water-ripple {
+  animation: bmWaterShimmer 4.5s ease-in-out infinite;
+  transform-origin: center;
+}
+
+/* ---------------- Living Sky: Clouds, Airplanes & Day-Sunset-Night Cycle ---------------- */
+@keyframes bmCloudTravel {
+  0% {
+    transform: translateX(-22%);
+  }
+  100% {
+    transform: translateX(122%);
+  }
+}
+
+@keyframes bmPlaneAcrossRight {
+  0% {
+    transform: translate(-12%, 22px) rotate(-4deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.95;
+  }
+  90% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(112%, -38px) rotate(-4deg);
+    opacity: 0;
+  }
+}
+
+@keyframes bmPlaneAcrossLeft {
+  0% {
+    transform: translate(112%, -10px) rotate(3deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.85;
+  }
+  90% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate(-14%, 26px) rotate(3deg);
+    opacity: 0;
+  }
+}
+
+@keyframes bmBeaconBlink {
+  0%,
+  72%,
+  100% {
+    opacity: 0.15;
+  }
+  78%,
+  88% {
+    opacity: 1;
+  }
+}
+
+.bm-sky-cloud {
+  position: absolute;
+  pointer-events: none;
+  animation: bmCloudTravel linear infinite;
+  will-change: transform;
+}
+
+.bm-plane-right {
+  position: absolute;
+  pointer-events: none;
+  animation: bmPlaneAcrossRight linear infinite;
+  will-change: transform, opacity;
+}
+
+.bm-plane-left {
+  position: absolute;
+  pointer-events: none;
+  animation: bmPlaneAcrossLeft linear infinite;
+  will-change: transform, opacity;
+}
+
+.bm-plane-beacon {
+  animation: bmBeaconBlink 1.8s ease-in-out infinite;
+}
+
+.bm-scene-switcher {
+  position: fixed;
+  right: 22px;
+  bottom: 18px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(6, 17, 33, 0.65);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(212, 175, 55, 0.3);
+}
+
+.bm-scene-dot {
+  height: 8px;
+  width: 8px;
+  border-radius: 999px;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  background: rgba(226, 232, 240, 0.38);
+  transition: all 0.25s ease;
+}
+
+.bm-scene-dot.active {
+  width: 24px;
+  background: linear-gradient(90deg, #F3E5AB, #D4AF37);
+  box-shadow: 0 0 10px rgba(212, 175, 55, 0.65);
+}
+
+/* ---------------- Quick Actions Bar ---------------- */
+.bm-quick-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 15px;
+  border-radius: 10px;
+  background: var(--bm-quick-bg);
+  border: 1px solid var(--bm-gold-border);
+  color: var(--bm-text-primary);
+  font-weight: 500;
+  font-size: 13.5px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.bm-quick-action:hover {
+  border-color: var(--bm-gold-primary);
+  background: var(--bm-icon-cream);
+  color: var(--bm-quick-hover-text);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(212, 175, 55, 0.16);
+}
+
+/* ---------------- KPI Icon Box & Mini Sparkline ---------------- */
+.bm-kpi-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--bm-icon-cream);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.bm-mini-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 22px;
+}
+
+.bm-mini-bars span {
+  width: 4px;
+  border-radius: 2px;
+}
+
+/* ---------------- Responsive ---------------- */
+@media (max-width: 960px) {
+  .bm-auth-container {
+    grid-template-columns: 1fr;
+    max-width: 440px;
+    gap: 24px;
+  }
+
+  .bm-auth-hero {
+    display: none;
+  }
+
+  .bm-glass-card {
+    padding: 26px 22px;
+  }
+
+  .bm-welcome-banner {
+    padding: 22px 20px;
+  }
+}
+
+@media (max-width: 768px) {
+  .bm-header {
+    padding: 0 14px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

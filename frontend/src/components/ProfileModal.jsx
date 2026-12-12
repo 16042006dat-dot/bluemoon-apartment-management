@@ -253,8 +253,8 @@ function ProfileModal({ open, onClose }) {
           style={{
             padding: 14,
             borderRadius: 10,
-            background: '#fafafa',
-            border: '1px solid #d9d9d9',
+            background: 'var(--bm-icon-cream, #fafafa)',
+            border: '1px solid var(--bm-gold-border, #d9d9d9)',
             marginTop: 4,
           }}
         >

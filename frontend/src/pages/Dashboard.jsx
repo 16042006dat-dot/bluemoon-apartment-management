@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Chart from 'react-apexcharts';
-import { App, Button, Card, Col, Empty, Flex, Row, Skeleton, Table, Tag, Typography } from 'antd';
+import { App, Button, Card, Col, Flex, Row, Skeleton, Table, Tag, Typography } from 'antd';
 import {
   AlertCircle,
   BarChart3,
@@ -10,12 +10,17 @@ import {
   Car,
   Home,
   RefreshCw,
+  Sparkles,
   UserPlus,
   Users,
 } from 'lucide-react';
 import axiosClient from '../api/axiosClient';
+import BlueMoonEmpty from '../components/BlueMoonEmpty';
 import CountUpNumber from '../components/CountUpNumber';
+import DynamicSkyBannerBackdrop from '../components/DynamicSkyBannerBackdrop';
+import MoonOrbit3D from '../components/MoonOrbit3D';
 import { useAuth } from '../context/AuthContext';
+import { useThemeMode } from '../context/ThemeContext';
 import { formatDateTime, formatMoney } from '../utils/format';
 
 const percent = (part, total) => (Number(total) > 0 ? Math.round((Number(part) / Number(total)) * 100) : 0);
@@ -42,7 +47,7 @@ function Dashboard() {
   const { message } = App.useApp();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const isDark = false;
+  const { isDark } = useThemeMode();
 
   const [data, setData] = useState(null);
   const [recentLogs, setRecentLogs] = useState([]);
@@ -233,27 +238,47 @@ function Dashboard() {
   return (
     <Flex vertical gap={20}>
       {/* Banner chào mừng */}
-      <Card>
-        <Flex justify="space-between" align="center" wrap gap={20}>
+      <div className="bm-welcome-banner">
+        <DynamicSkyBannerBackdrop />
+
+        <Flex justify="space-between" align="center" wrap gap={20} style={{ position: 'relative', zIndex: 2 }}>
           <div style={{ maxWidth: 640 }}>
-            <Typography.Title level={3} style={{ margin: '0 0 6px' }}>
+            <div className="bm-welcome-pill">
+              <Sparkles size={13} color="#E5C158" />
+              <span>SMART LIVING – BETTER MANAGEMENT</span>
+            </div>
+            <Typography.Title level={2} className="bm-welcome-title">
               {getGreeting()}, {user?.fullName || user?.username || 'BlueMoon Admin'}!
             </Typography.Title>
-            <Typography.Text type="secondary">
-              Chào mừng đến với hệ thống quản lý chung cư BlueMoon. Theo dõi toàn diện căn hộ, nhân khẩu, phương tiện
-              và doanh thu theo thời gian thực.
+            <Typography.Text style={{ color: 'rgba(226, 232, 240, 0.86)', fontSize: 14.5 }}>
+              Chào mừng đến với hệ thống quản lý chung cư hạng sang BlueMoon. Theo dõi toàn diện căn hộ, nhân khẩu,
+              phương tiện và doanh thu theo thời gian thực.
             </Typography.Text>
-            <Flex gap={10} style={{ marginTop: 14 }} wrap>
+            <Flex gap={10} style={{ marginTop: 18 }} wrap>
               <Button type="primary" onClick={() => navigate('/fee-periods')}>
                 Quản lý đợt thu
               </Button>
-              <Button icon={<RefreshCw size={14} />} loading={loading} onClick={loadDashboard}>
+              <Button
+                icon={<RefreshCw size={14} />}
+                loading={loading}
+                onClick={loadDashboard}
+                style={{
+                  background: 'rgba(6, 17, 33, 0.42)',
+                  borderColor: 'rgba(243, 229, 171, 0.55)',
+                  color: '#F3E5AB',
+                  backdropFilter: 'blur(6px)',
+                }}
+              >
                 Làm mới số liệu
               </Button>
             </Flex>
           </div>
+
+          <div style={{ paddingRight: 8 }}>
+            <MoonOrbit3D size={185} interactive={false} />
+          </div>
         </Flex>
-      </Card>
+      </div>
 
       {/* Quick Actions Bar */}
       <Flex gap={10} wrap align="center">
@@ -363,7 +388,7 @@ function Dashboard() {
             {hasResidents ? (
               <Chart options={residentDonutOptions} series={residentSeries} type="donut" height={295} />
             ) : (
-              <Empty description="Chưa có dữ liệu nhân khẩu" />
+              <BlueMoonEmpty title="Chưa có dữ liệu nhân khẩu" description="Thêm nhân khẩu để xem phân bổ cư trú." />
             )}
           </Card>
         </Col>
@@ -382,11 +407,15 @@ function Dashboard() {
             {periods.length > 0 ? (
               <Chart options={periodAreaOptions} series={periodAreaSeries} type="area" height={295} />
             ) : (
-              <Empty description="Chưa có đợt thu phí nào">
-                <Button type="primary" size="small" onClick={() => navigate('/fee-periods')}>
-                  Tạo đợt thu
-                </Button>
-              </Empty>
+              <BlueMoonEmpty
+                title="Chưa có đợt thu phí nào"
+                description="Tạo đợt thu đầu tiên để theo dõi biểu đồ doanh thu."
+                action={
+                  <Button type="primary" size="small" onClick={() => navigate('/fee-periods')}>
+                    Tạo đợt thu
+                  </Button>
+                }
+              />
             )}
           </Card>
         </Col>
