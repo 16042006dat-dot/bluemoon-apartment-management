@@ -8,6 +8,7 @@ import {
   Descriptions,
   Flex,
   Form,
+  Image,
   Input,
   InputNumber,
   Modal,
@@ -23,6 +24,7 @@ import {
   DeleteOutlined,
   DollarOutlined,
   EditOutlined,
+  FileImageOutlined,
   HistoryOutlined,
   MailOutlined,
   PlusOutlined,
@@ -33,7 +35,7 @@ import dayjs from 'dayjs';
 import axiosClient from '../api/axiosClient';
 import ReceiptModal from '../components/ReceiptModal';
 import { DELETED_COLUMNS, DeletedSwitch, RestoreButton } from '../components/DeletedView';
-import { formatDate, formatMoney, moneyInputProps } from '../utils/format';
+import { formatDate, formatDateTime, formatMoney, moneyInputProps } from '../utils/format';
 import { BILL_STATUS, PERIOD_STATUS, renderTag, toOptions } from '../utils/constants';
 
 /** Lý do hóa đơn thay đổi: thêm / đổi / xóa xe, truy thu, hoàn tiền. */
@@ -61,6 +63,7 @@ function FeePeriodDetail() {
   const [paying, setPaying] = useState(null); // hóa đơn đang thu tiền
   const [editingAmount, setEditingAmount] = useState(null); // hóa đơn đang nhập/sửa số tiền thu hộ
   const [history, setHistory] = useState(null); // hóa đơn + lịch sử đang xem
+  const [proofBill, setProofBill] = useState(null); // hóa đơn đang xem ảnh chuyển khoản cư dân gửi
   const [receiptBill, setReceiptBill] = useState(null); // hóa đơn đang in biên lai
   const [refunding, setRefunding] = useState(null); // hóa đơn đang hoàn tiền
   const [deleted, setDeleted] = useState(false); // đang xem hóa đơn đã xóa
@@ -234,7 +237,16 @@ function FeePeriodDetail() {
         ]),
     { title: 'Đã nộp', dataIndex: 'amountPaid', align: 'right', render: formatMoney },
     ...(voluntary ? [] : [{ title: 'Còn thiếu', dataIndex: 'remaining', align: 'right', render: formatMoney }]),
-    { title: 'Trạng thái', dataIndex: 'status', render: renderTag(BILL_STATUS) },
+    {
+      title: 'Trạng thái',
+      dataIndex: 'status',
+      render: (val, bill) => (
+        <Space direction="vertical" size={2}>
+          {renderTag(BILL_STATUS)(val)}
+          {bill.paymentProofUrl && bill.status !== 'PAID' && <Tag color="blue">Có ảnh CK</Tag>}
+        </Space>
+      ),
+    },
     ...(period?.vehicleType || bills.some((b) => b.note) ? [NOTE_COLUMN] : []),
     ...(deleted ? DELETED_COLUMNS : []),
     {
@@ -251,6 +263,11 @@ function FeePeriodDetail() {
           {!deleted && !voluntary && (
             <Button size="small" icon={<EditOutlined />} onClick={() => openEditAmount(bill)}>
               Nhập tiền
+            </Button>
+          )}
+          {bill.paymentProofUrl && (
+            <Button size="small" icon={<FileImageOutlined />} onClick={() => setProofBill(bill)}>
+              Xem ảnh CK
             </Button>
           )}
           <Button size="small" icon={<HistoryOutlined />} onClick={() => openHistory(bill)}>
@@ -343,7 +360,55 @@ function FeePeriodDetail() {
           <Button icon={<ReloadOutlined />} onClick={load}>
             Tải lại
           </Button>
-          <ReceiptModal bill={receiptBill} onClose={() => setReceiptBill(null)} />
+          <Modal
+        title={`Ảnh chứng từ chuyển khoản — Căn ${proofBill?.apartmentCode || ''}`}
+        open={proofBill !== null}
+        onCancel={() => setProofBill(null)}
+        width={560}
+        footer={
+          <Space>
+            {proofBill && !deleted && (voluntary || proofBill.status !== 'PAID') && (
+              <Button
+                type="primary"
+                icon={<DollarOutlined />}
+                onClick={() => {
+                  const target = proofBill;
+                  setProofBill(null);
+                  openPay(target);
+                }}
+              >
+                Xác nhận thu tiền
+              </Button>
+            )}
+            <Button onClick={() => setProofBill(null)}>Đóng</Button>
+          </Space>
+        }
+      >
+        {proofBill && (
+          <Flex vertical gap={12}>
+            <Descriptions bordered size="small" column={2}>
+              <Descriptions.Item label="Căn hộ">{proofBill.apartmentCode}</Descriptions.Item>
+              <Descriptions.Item label="Chủ hộ">{proofBill.ownerName || '-'}</Descriptions.Item>
+              <Descriptions.Item label="Phải nộp">
+                {proofBill.amountDue == null ? 'Tự nguyện' : formatMoney(proofBill.amountDue)}
+              </Descriptions.Item>
+              <Descriptions.Item label="Còn thiếu">{formatMoney(proofBill.remaining)}</Descriptions.Item>
+              <Descriptions.Item label="Thời gian gửi" span={2}>
+                {proofBill.paymentProofUploadedAt ? formatDateTime(proofBill.paymentProofUploadedAt) : '-'}
+              </Descriptions.Item>
+            </Descriptions>
+            <Flex justify="center" style={{ padding: 10, background: '#fafafa', borderRadius: 10 }}>
+              <Image
+                src={proofBill.paymentProofUrl}
+                alt="Ảnh chứng từ chuyển khoản"
+                style={{ maxHeight: 420, objectFit: 'contain', borderRadius: 8 }}
+              />
+            </Flex>
+          </Flex>
+        )}
+      </Modal>
+
+      <ReceiptModal bill={receiptBill} onClose={() => setReceiptBill(null)} />
     </Flex>
         <Table
           rowKey="id"
@@ -483,6 +548,54 @@ function FeePeriodDetail() {
             <Input.TextArea rows={2} maxLength={500} placeholder="VD: Tiền điện tháng 12 (185 kWh)" />
           </Form.Item>
         </Form>
+      </Modal>
+
+      <Modal
+        title={`Ảnh chứng từ chuyển khoản — Căn ${proofBill?.apartmentCode || ''}`}
+        open={proofBill !== null}
+        onCancel={() => setProofBill(null)}
+        width={560}
+        footer={
+          <Space>
+            {proofBill && !deleted && (voluntary || proofBill.status !== 'PAID') && (
+              <Button
+                type="primary"
+                icon={<DollarOutlined />}
+                onClick={() => {
+                  const target = proofBill;
+                  setProofBill(null);
+                  openPay(target);
+                }}
+              >
+                Xác nhận thu tiền
+              </Button>
+            )}
+            <Button onClick={() => setProofBill(null)}>Đóng</Button>
+          </Space>
+        }
+      >
+        {proofBill && (
+          <Flex vertical gap={12}>
+            <Descriptions bordered size="small" column={2}>
+              <Descriptions.Item label="Căn hộ">{proofBill.apartmentCode}</Descriptions.Item>
+              <Descriptions.Item label="Chủ hộ">{proofBill.ownerName || '-'}</Descriptions.Item>
+              <Descriptions.Item label="Phải nộp">
+                {proofBill.amountDue == null ? 'Tự nguyện' : formatMoney(proofBill.amountDue)}
+              </Descriptions.Item>
+              <Descriptions.Item label="Còn thiếu">{formatMoney(proofBill.remaining)}</Descriptions.Item>
+              <Descriptions.Item label="Thời gian gửi" span={2}>
+                {proofBill.paymentProofUploadedAt ? formatDateTime(proofBill.paymentProofUploadedAt) : '-'}
+              </Descriptions.Item>
+            </Descriptions>
+            <Flex justify="center" style={{ padding: 10, background: '#fafafa', borderRadius: 10 }}>
+              <Image
+                src={proofBill.paymentProofUrl}
+                alt="Ảnh chứng từ chuyển khoản"
+                style={{ maxHeight: 420, objectFit: 'contain', borderRadius: 8 }}
+              />
+            </Flex>
+          </Flex>
+        )}
       </Modal>
 
       <ReceiptModal bill={receiptBill} onClose={() => setReceiptBill(null)} />

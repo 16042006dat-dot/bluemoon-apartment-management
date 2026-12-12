@@ -2,6 +2,7 @@ package com.bluemoon.backend.controller.user;
 
 import com.bluemoon.backend.dto.apartment.ApartmentDetail;
 import com.bluemoon.backend.dto.bill.BillDetail;
+import com.bluemoon.backend.dto.bill.BillProofUploadRequest;
 import com.bluemoon.backend.dto.bill.BillSummary;
 import com.bluemoon.backend.dto.feedback.FeedbackCreateRequest;
 import com.bluemoon.backend.dto.feedback.FeedbackSummary;
@@ -41,6 +42,14 @@ public class ResidentController {
     @GetMapping("/my-bills/{id}")
     public BillDetail myBillDetail(@PathVariable Long id, Authentication authentication) {
         return userService.getMyBillDetail(authentication.getName(), id);
+    }
+
+    /** Cư dân tải ảnh chứng từ đã chuyển khoản lên để Ban quản trị đối chiếu. */
+    @PostMapping("/my-bills/{id}/proof")
+    public BillSummary uploadBillProof(@PathVariable Long id,
+                                       @Valid @RequestBody BillProofUploadRequest request,
+                                       Authentication authentication) {
+        return userService.uploadMyBillProof(authentication.getName(), id, request);
     }
 
     @GetMapping("/my-vehicles")

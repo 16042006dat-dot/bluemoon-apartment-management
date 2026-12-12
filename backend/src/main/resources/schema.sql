@@ -104,8 +104,10 @@ CREATE TABLE IF NOT EXISTS bills (
     amount_due    DECIMAL(15,2) NULL,                     -- NULL = khoản tự nguyện, hộ tự quyết số tiền
     amount_paid   DECIMAL(15,2) NOT NULL DEFAULT 0,       -- Tổng các lần nộp trong bảng payments
     status        VARCHAR(20)   NOT NULL DEFAULT 'UNPAID', -- UNPAID / PARTIAL / PAID
-    note          VARCHAR(500)  NULL,                     -- Lý do hóa đơn thay đổi (đổi xe, truy thu, hoàn tiền)
-    created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    note                     VARCHAR(500)  NULL,                     -- Lý do hóa đơn thay đổi (đổi xe, truy thu, hoàn tiền)
+    payment_proof_url        MEDIUMTEXT    NULL,                     -- Ảnh chứng từ chuyển khoản do cư dân tải lên
+    payment_proof_uploaded_at DATETIME     NULL,                     -- Thời điểm cư dân tải ảnh chuyển khoản
+    created_at               DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted_at    DATETIME      NULL,                     -- NULL = đang dùng, có giá trị = đã xóa mềm
     deleted_by    BIGINT        NULL,                     -- Tài khoản đã xóa
     deleted_key   BIGINT        NOT NULL DEFAULT 0,       -- 0 = đang dùng, = id khi đã xóa: để UNIQUE chỉ tính dòng đang dùng

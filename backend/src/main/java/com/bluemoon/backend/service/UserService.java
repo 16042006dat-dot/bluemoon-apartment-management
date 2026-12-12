@@ -4,6 +4,7 @@ import com.bluemoon.backend.dto.apartment.ApartmentDetail;
 import com.bluemoon.backend.dto.auth.ProfileUpdateRequest;
 import com.bluemoon.backend.dto.bill.BillDetail;
 import com.bluemoon.backend.dto.bill.BillFilter;
+import com.bluemoon.backend.dto.bill.BillProofUploadRequest;
 import com.bluemoon.backend.dto.bill.BillSummary;
 import com.bluemoon.backend.dto.user.*;
 import com.bluemoon.backend.dto.vehicle.VehicleFilter;
@@ -253,6 +254,11 @@ public class UserService {
             throw new NotFoundException("Không tìm thấy hóa đơn id=" + billId);
         }
         return detail;
+    }
+
+    /** Cư dân tải ảnh chứng từ đã chuyển khoản cho hóa đơn thuộc căn hộ mình. */
+    public BillSummary uploadMyBillProof(String username, Long billId, BillProofUploadRequest request) {
+        return billService.uploadPaymentProof(billId, myApartmentId(username), username, request);
     }
 
     @Transactional(readOnly = true)

@@ -3,6 +3,7 @@ package com.bluemoon.backend.service;
 import com.bluemoon.backend.dto.bill.BillAmountUpdateRequest;
 import com.bluemoon.backend.dto.bill.BillDetail;
 import com.bluemoon.backend.dto.bill.BillFilter;
+import com.bluemoon.backend.dto.bill.BillProofUploadRequest;
 import com.bluemoon.backend.dto.bill.BillSummary;
 import com.bluemoon.backend.dto.bill.PaymentCreateRequest;
 import com.bluemoon.backend.dto.bill.PaymentRefundRequest;
@@ -29,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -142,6 +144,31 @@ public class BillService {
                 "Cập nhật số tiền hóa đơn căn hộ " + bill.getApartment().getApartmentCode()
                         + " (" + bill.getFeePeriod().getName() + "): " + VehicleBillingService.money(newDue));
         return getDetail(billId);
+    }
+
+    /** Lưu ảnh chứng từ chuyển khoản do cư dân gửi lên để Ban quản trị kiểm tra và xác nhận. */
+    @Transactional
+    public BillSummary uploadPaymentProof(Long billId, Long apartmentId, String username, BillProofUploadRequest request) {
+        Bill bill = billRepository.findForUpdate(billId).orElseThrow(() -> notFound(billId));
+        if (!apartmentId.equals(bill.getApartment().getId())) {
+            throw notFound(billId);
+        }
+        if (bill.getStatus() == BillStatus.PAID) {
+            throw new ConflictException("Hóa đơn này đã được xác nhận thanh toán đủ");
+        }
+        String url = SearchUtil.trimToNull(request.proofImageUrl());
+        if (url == null
+                || (!url.startsWith("data:image/") && !url.startsWith("https://") && !url.startsWith("http://"))) {
+            throw new BadRequestException("Định dạng ảnh chuyển khoản không hợp lệ");
+        }
+        bill.setPaymentProofUrl(url);
+        bill.setPaymentProofUploadedAt(LocalDateTime.now());
+        String extraNote = SearchUtil.trimToNull(request.note());
+        bill.addNote(extraNote != null ? "Cư dân gửi ảnh CK: " + extraNote : "Cư dân đã gửi ảnh chứng từ chuyển khoản");
+        activityLogService.recordForUser(username, "UPLOAD_PROOF", "PAYMENT",
+                "Cư dân căn hộ " + bill.getApartment().getApartmentCode()
+                        + " gửi ảnh chuyển khoản (" + bill.getFeePeriod().getName() + ")");
+        return mapper.toSummary(bill);
     }
 
     /** Hoàn tiền: ghi thêm 1 dòng thanh toán âm, giữ nguyên các lần nộp cũ. */

@@ -71,6 +71,7 @@ public class SchemaCompatibilityConfig {
 
         private static final Map<String, String> RESIDENT_EXTRA_COLUMNS = new LinkedHashMap<>();
         private static final Map<String, String> USER_EXTRA_COLUMNS = new LinkedHashMap<>();
+        private static final Map<String, String> BILL_EXTRA_COLUMNS = new LinkedHashMap<>();
         static {
             RESIDENT_EXTRA_COLUMNS.put("gender", "VARCHAR(10) NULL");
             RESIDENT_EXTRA_COLUMNS.put("temp_start_date", "DATE NULL");
@@ -80,6 +81,9 @@ public class SchemaCompatibilityConfig {
             USER_EXTRA_COLUMNS.put("id_card", "VARCHAR(20) NULL");
             USER_EXTRA_COLUMNS.put("gender", "VARCHAR(10) NULL");
             USER_EXTRA_COLUMNS.put("avatar_url", "MEDIUMTEXT NULL");
+
+            BILL_EXTRA_COLUMNS.put("payment_proof_url", "MEDIUMTEXT NULL");
+            BILL_EXTRA_COLUMNS.put("payment_proof_uploaded_at", "DATETIME NULL");
         }
 
         private final DataSource dataSource;
@@ -101,6 +105,7 @@ public class SchemaCompatibilityConfig {
 
                 ensureColumns(conn, meta, catalog, schema, "residents", RESIDENT_EXTRA_COLUMNS);
                 ensureColumns(conn, meta, catalog, schema, "users", USER_EXTRA_COLUMNS);
+                ensureColumns(conn, meta, catalog, schema, "bills", BILL_EXTRA_COLUMNS);
             }
         }
 

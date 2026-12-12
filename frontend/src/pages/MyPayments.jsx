@@ -128,7 +128,16 @@ function MyPayments({ section = 'bills' }) {
     },
     { title: 'Đã nộp', dataIndex: 'amountPaid', align: 'right', render: formatMoney },
     { title: 'Còn thiếu', dataIndex: 'remaining', align: 'right', render: formatMoney },
-    { title: 'Trạng thái', dataIndex: 'status', render: renderTag(BILL_STATUS) },
+    {
+      title: 'Trạng thái',
+      dataIndex: 'status',
+      render: (val, bill) => (
+        <Space direction="vertical" size={2}>
+          {renderTag(BILL_STATUS)(val)}
+          {bill.paymentProofUrl && bill.status !== 'PAID' && <Tag color="blue">Đã gửi ảnh CK</Tag>}
+        </Space>
+      ),
+    },
     {
       title: 'Ghi chú',
       dataIndex: 'note',
@@ -143,7 +152,7 @@ function MyPayments({ section = 'bills' }) {
         <Space size="small" wrap>
           {bill.status !== 'PAID' && (
             <Button size="small" type="primary" icon={<QrcodeOutlined />} onClick={() => setQrBill(bill)}>
-              Thanh toán QR
+              {bill.paymentProofUrl ? 'Xem / Đổi ảnh CK' : 'Thanh toán QR'}
             </Button>
           )}
           <Button size="small" icon={<HistoryOutlined />} onClick={() => openBillHistory(bill)}>
@@ -494,7 +503,7 @@ function MyPayments({ section = 'bills' }) {
       </Modal>
 
       <ReceiptModal bill={receiptRecord} onClose={() => setReceiptRecord(null)} />
-      <VietQrModal bill={qrBill} onClose={() => setQrBill(null)} />
+      <VietQrModal bill={qrBill} onClose={() => setQrBill(null)} onUploaded={loadAll} />
     </Flex>
   );
 }
