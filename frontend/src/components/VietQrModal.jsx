@@ -2,45 +2,31 @@ import { useEffect, useRef, useState } from 'react';
 import { App, Button, Descriptions, Divider, Flex, Image, Input, Modal, Typography } from 'antd';
 import { UploadOutlined } from '@ant-design/icons';
 import { Copy, QrCode } from 'lucide-react';
-import axiosClient from '../api/axiosClient';
+import axiosClient, { resolveImageUrl } from '../api/axiosClient';
 import { formatDateTime, formatMoney } from '../utils/format';
 
-/** Nén ảnh biên lai chuyển khoản về tối đa 900px (JPEG) để vẫn rõ nét chữ mà lưu nhẹ trong DB. */
-function resizeReceiptImage(file, maxSize = 900) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Không đọc được file ảnh'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('File chọn không phải hình ảnh hợp lệ'));
-      img.onload = () => {
-        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
-        const width = Math.max(1, Math.round(img.width * scale));
-        const height = Math.max(1, Math.round(img.height * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', 0.82));
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-/** Modal mã QR chuyển khoản (VietQR) kèm tải ảnh chứng từ chuyển khoản gửi Ban quản trị. */
+/** Modal mã QR chuyển khoản (VietQR) kèm tải file ảnh chứng từ chuyển khoản lên thư mục image/payment-proofs. */
 function VietQrModal({ bill, onClose, onUploaded }) {
   const { message } = App.useApp();
   const fileInputRef = useRef(null);
-  const [proofUrl, setProofUrl] = useState(null);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState(null);
   const [note, setNote] = useState('');
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
-    setProofUrl(bill?.paymentProofUrl || null);
+    setSelectedFile(null);
+    setPreviewUrl(resolveImageUrl(bill?.paymentProofUrl) || null);
     setNote('');
   }, [bill]);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl && previewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
 
   if (!bill) return null;
 
@@ -57,7 +43,7 @@ function VietQrModal({ bill, onClose, onUploaded }) {
     }
   };
 
-  const handleChooseFile = async (e) => {
+  const handleChooseFile = (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
@@ -65,25 +51,30 @@ function VietQrModal({ bill, onClose, onUploaded }) {
       message.error('Vui lòng chọn file ảnh chụp màn hình chuyển khoản');
       return;
     }
-    try {
-      const dataUrl = await resizeReceiptImage(file);
-      setProofUrl(dataUrl);
-    } catch (err) {
-      message.error(err.message);
+    if (file.size > 5 * 1024 * 1024) {
+      message.error('Dung lượng ảnh tối đa là 5MB');
+      return;
     }
+    if (previewUrl && previewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(previewUrl);
+    }
+    setSelectedFile(file);
+    setPreviewUrl(URL.createObjectURL(file));
   };
 
   const handleUploadProof = async () => {
-    if (!proofUrl) {
+    if (!selectedFile) {
       message.warning('Vui lòng chọn ảnh đã chuyển khoản trước khi gửi');
       return;
     }
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+    if (note.trim()) {
+      formData.append('note', note.trim());
+    }
     setUploading(true);
     try {
-      await axiosClient.post(`/user/my-bills/${bill.id}/proof`, {
-        proofImageUrl: proofUrl,
-        note: note.trim() || undefined,
-      });
+      await axiosClient.post(`/user/my-bills/${bill.id}/proof`, formData);
       message.success('Đã gửi ảnh chứng từ chuyển khoản cho Ban quản trị');
       onUploaded?.();
       onClose();
@@ -93,8 +84,6 @@ function VietQrModal({ bill, onClose, onUploaded }) {
       setUploading(false);
     }
   };
-
-  const hasNewImage = Boolean(proofUrl && proofUrl !== bill.paymentProofUrl);
 
   return (
     <Modal
@@ -109,8 +98,8 @@ function VietQrModal({ bill, onClose, onUploaded }) {
       footer={
         <Flex justify="flex-end" gap={8}>
           <Button onClick={onClose}>Đóng</Button>
-          <Button type="primary" loading={uploading} disabled={!proofUrl} onClick={handleUploadProof}>
-            {bill.paymentProofUrl && !hasNewImage ? 'Gửi lại ảnh cho BQT' : 'Gửi ảnh chuyển khoản cho BQT'}
+          <Button type="primary" loading={uploading} disabled={!selectedFile} onClick={handleUploadProof}>
+            Gửi ảnh chuyển khoản cho BQT
           </Button>
         </Flex>
       }
@@ -159,7 +148,7 @@ function VietQrModal({ bill, onClose, onUploaded }) {
               Sau khi chuyển khoản, tải ảnh chụp biên lai lên để Ban quản trị đối chiếu và xác nhận.
             </Typography.Text>
             <Button icon={<UploadOutlined />} onClick={() => fileInputRef.current?.click()}>
-              {proofUrl ? 'Chọn ảnh khác' : 'Tải ảnh chuyển khoản'}
+              {previewUrl ? 'Chọn ảnh khác' : 'Tải ảnh chuyển khoản'}
             </Button>
             <input
               ref={fileInputRef}
@@ -170,16 +159,24 @@ function VietQrModal({ bill, onClose, onUploaded }) {
             />
           </Flex>
 
-          {bill.paymentProofUploadedAt && (
+          {bill.paymentProofUploadedAt && !selectedFile && (
             <Typography.Text type="success" style={{ fontSize: 12 }}>
               Đã gửi ảnh lúc {formatDateTime(bill.paymentProofUploadedAt)}
             </Typography.Text>
           )}
 
-          {proofUrl && (
-            <Flex justify="center" style={{ padding: 8, background: '#fafafa', borderRadius: 10, border: '1px solid #f0f0f0' }}>
+          {previewUrl && (
+            <Flex
+              justify="center"
+              style={{
+                padding: 8,
+                background: 'var(--bm-icon-cream, #fafafa)',
+                borderRadius: 10,
+                border: '1px solid var(--bm-gold-border, #f0f0f0)',
+              }}
+            >
               <Image
-                src={proofUrl}
+                src={previewUrl}
                 alt="Ảnh chứng từ chuyển khoản"
                 style={{ maxHeight: 220, objectFit: 'contain', borderRadius: 8 }}
               />

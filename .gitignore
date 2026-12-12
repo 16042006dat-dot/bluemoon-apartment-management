@@ -39,3 +39,9 @@ Thumbs.db
 # Ignore local secrets & reference archives
 .env
 *.zip
+
+# Ảnh tải lên cục bộ (chỉ giữ cấu trúc thư mục rỗng)
+image/avatars/*
+!image/avatars/.gitkeep
+image/payment-proofs/*
+!image/payment-proofs/.gitkeep

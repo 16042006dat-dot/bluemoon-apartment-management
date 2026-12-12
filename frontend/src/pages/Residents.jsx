@@ -25,7 +25,7 @@ import {
   SearchOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import axiosClient from '../api/axiosClient';
+import axiosClient, { resolveImageUrl } from '../api/axiosClient';
 import { formatDate } from '../utils/format';
 
 export const RESIDENT_STATUS = {
@@ -219,17 +219,19 @@ function Residents() {
       title: 'Họ tên',
       dataIndex: 'fullName',
       width: 210,
-      render: (name) => {
+      render: (name, record) => {
         const initials = (name || '')
           .split(/\s+/)
           .filter(Boolean)
           .slice(-2)
           .map((p) => p[0]?.toUpperCase())
           .join('');
+        const avatarSrc = resolveImageUrl(record.avatarUrl);
         return (
           <Flex align="center" gap={10}>
             <Avatar
-              size={30}
+              size={32}
+              src={avatarSrc}
               style={{
                 background: 'linear-gradient(135deg, #1677FF 0%, #0B2545 100%)',
                 fontSize: 11.5,
@@ -237,7 +239,7 @@ function Residents() {
                 flexShrink: 0,
               }}
             >
-              {initials}
+              {!avatarSrc ? initials : null}
             </Avatar>
             <Typography.Text strong style={{ color: 'var(--bm-text-primary)' }}>
               {name}

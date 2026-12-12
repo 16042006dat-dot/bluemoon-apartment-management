@@ -80,9 +80,9 @@ public class SchemaCompatibilityConfig {
 
             USER_EXTRA_COLUMNS.put("id_card", "VARCHAR(20) NULL");
             USER_EXTRA_COLUMNS.put("gender", "VARCHAR(10) NULL");
-            USER_EXTRA_COLUMNS.put("avatar_url", "MEDIUMTEXT NULL");
+            USER_EXTRA_COLUMNS.put("avatar_url", "VARCHAR(255) NULL");
 
-            BILL_EXTRA_COLUMNS.put("payment_proof_url", "MEDIUMTEXT NULL");
+            BILL_EXTRA_COLUMNS.put("payment_proof_url", "VARCHAR(255) NULL");
             BILL_EXTRA_COLUMNS.put("payment_proof_uploaded_at", "DATETIME NULL");
         }
 

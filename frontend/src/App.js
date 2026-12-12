@@ -42,12 +42,13 @@ import {
 import viVN from 'antd/locale/vi_VN';
 import dayjs from 'dayjs';
 import 'dayjs/locale/vi';
-import axiosClient from './api/axiosClient';
+import axiosClient, { resolveImageUrl } from './api/axiosClient';
 import BlueMoonEmpty from './components/BlueMoonEmpty';
 import BlueMoonLoading from './components/BlueMoonLoading';
 import BlueMoonLogo from './components/BlueMoonLogo';
 import CelestialAmbientCanvas from './components/CelestialAmbientCanvas';
 import ChangePasswordModal from './components/ChangePasswordModal';
+import ErrorBoundary from './components/ErrorBoundary';
 import ProfileModal from './components/ProfileModal';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider, useThemeMode } from './context/ThemeContext';
@@ -193,6 +194,27 @@ function MainLayout() {
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [alerts, setAlerts] = useState([]);
   const [unreadNoticeCount, setUnreadNoticeCount] = useState(0);
+
+  const { message } = AntApp.useApp();
+
+  // Chặn lỗi validate form chưa catch (tránh bật màn hình đen chữ đỏ của React dev overlay)
+  useEffect(() => {
+    const onUnhandledRejection = (event) => {
+      const reason = event.reason;
+      if (reason && Array.isArray(reason.errorFields)) {
+        event.preventDefault();
+        const firstMsg = reason.errorFields[0]?.errors?.[0];
+        message.warning(firstMsg || 'Vui lòng kiểm tra lại các trường thông tin còn thiếu');
+        return;
+      }
+      if (reason instanceof Error && reason.message) {
+        event.preventDefault();
+        message.error(`Lỗi thao tác: ${reason.message}`);
+      }
+    };
+    window.addEventListener('unhandledrejection', onUnhandledRejection);
+    return () => window.removeEventListener('unhandledrejection', onUnhandledRejection);
+  }, [message]);
 
   const loadAlerts = () => {
     if (user?.role === 'USER') {
@@ -485,7 +507,7 @@ function MainLayout() {
               <div className="bm-header-user">
                 <Avatar
                   size={36}
-                  src={user?.avatarUrl || undefined}
+                  src={resolveImageUrl(user?.avatarUrl)}
                   style={{
                     background: 'linear-gradient(135deg, #0B1E38 0%, #14213D 100%)',
                     border: '2px solid #D4AF37',
@@ -516,9 +538,11 @@ function MainLayout() {
 
         <Content style={{ margin: isMobile ? 14 : 24 }}>
           <div key={location.pathname} className="bm-page-enter">
-            <Suspense fallback={<BlueMoonLoading />}>
-              <Outlet />
-            </Suspense>
+            <ErrorBoundary key={location.pathname}>
+              <Suspense fallback={<BlueMoonLoading />}>
+                <Outlet />
+              </Suspense>
+            </ErrorBoundary>
           </div>
         </Content>
       </Layout>

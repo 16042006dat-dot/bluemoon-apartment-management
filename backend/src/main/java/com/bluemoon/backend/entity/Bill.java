@@ -61,8 +61,8 @@ public class Bill extends SoftDeletable {
     @Column(length = NOTE_LENGTH)
     private String note;
 
-    /** Ảnh chứng từ chuyển khoản do cư dân tải lên (data URL hoặc URL ảnh). */
-    @Column(name = "payment_proof_url", columnDefinition = "MEDIUMTEXT")
+    /** Đường dẫn ảnh chứng từ chuyển khoản cư dân tải lên (/images/payment-proofs/...). */
+    @Column(name = "payment_proof_url", length = 255)
     private String paymentProofUrl;
 
     /** Thời điểm cư dân tải lên ảnh chuyển khoản gần nhất. */

@@ -15,5 +15,6 @@ public record ResidentSummary(
         ResidentStatus status,
         LocalDate tempStartDate,
         LocalDate tempEndDate,
-        String tempNote
+        String tempNote,
+        String avatarUrl
 ) {}

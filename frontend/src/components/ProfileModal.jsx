@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { App, Avatar, Button, Divider, Flex, Form, Input, Modal, Select, Space, Typography } from 'antd';
 import { CameraOutlined, DeleteOutlined, MailOutlined, SafetyCertificateOutlined, UserOutlined } from '@ant-design/icons';
-import axiosClient from '../api/axiosClient';
+import axiosClient, { resolveImageUrl } from '../api/axiosClient';
 import { useAuth } from '../context/AuthContext';
 
 const GENDER_OPTIONS = [
@@ -10,39 +10,14 @@ const GENDER_OPTIONS = [
   { value: 'Khác', label: 'Khác' },
 ];
 
-/** Thu nhỏ ảnh tải lên về tối đa 256x256 (JPEG) để lưu gọn nhẹ trong DB. */
-function resizeImageToDataUrl(file, maxSize = 256) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Không đọc được file ảnh'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('File chọn không phải hình ảnh hợp lệ'));
-      img.onload = () => {
-        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
-        const width = Math.max(1, Math.round(img.width * scale));
-        const height = Math.max(1, Math.round(img.height * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', 0.84));
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-/** Modal cập nhật thông tin cá nhân (ảnh đại diện, họ tên, CCCD, giới tính) và đổi email xác thực OTP. */
+/** Modal cập nhật thông tin cá nhân (ảnh đại diện lưu trên máy chủ, họ tên, CCCD, giới tính) và đổi email bằng OTP. */
 function ProfileModal({ open, onClose }) {
   const { message } = App.useApp();
   const { user, updateUser } = useAuth();
   const [form] = Form.useForm();
   const fileInputRef = useRef(null);
 
-  const [avatarUrl, setAvatarUrl] = useState(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // Trạng thái khung đổi email bằng OTP
@@ -62,7 +37,6 @@ function ProfileModal({ open, onClose }) {
         idCard: user.idCard || '',
         gender: user.gender || undefined,
       });
-      setAvatarUrl(user.avatarUrl || null);
       setChangingEmail(false);
       setNewEmail('');
       setOtp('');
@@ -84,11 +58,34 @@ function ProfileModal({ open, onClose }) {
       message.error('Vui lòng chọn file ảnh (JPG, PNG, WebP...)');
       return;
     }
+    if (file.size > 5 * 1024 * 1024) {
+      message.error('Dung lượng ảnh tối đa là 5MB');
+      return;
+    }
+    const formData = new FormData();
+    formData.append('file', file);
+    setUploadingAvatar(true);
     try {
-      const dataUrl = await resizeImageToDataUrl(file);
-      setAvatarUrl(dataUrl);
+      const updated = await axiosClient.post('/auth/me/avatar', formData);
+      updateUser(updated);
+      message.success('Đã cập nhật ảnh đại diện');
     } catch (err) {
       message.error(err.message);
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const handleDeleteAvatar = async () => {
+    setUploadingAvatar(true);
+    try {
+      const updated = await axiosClient.delete('/auth/me/avatar');
+      updateUser(updated);
+      message.success('Đã xóa ảnh đại diện');
+    } catch (err) {
+      message.error(err.message);
+    } finally {
+      setUploadingAvatar(false);
     }
   };
 
@@ -100,7 +97,6 @@ function ProfileModal({ open, onClose }) {
         fullName,
         idCard: idCard || '',
         gender: gender || null,
-        avatarUrl: avatarUrl || null,
       });
       updateUser(updated);
       message.success('Đã cập nhật thông tin cá nhân');
@@ -156,6 +152,7 @@ function ProfileModal({ open, onClose }) {
   };
 
   const isResident = user?.role === 'USER';
+  const avatarSrc = resolveImageUrl(user?.avatarUrl);
 
   return (
     <Modal
@@ -173,24 +170,29 @@ function ProfileModal({ open, onClose }) {
       <Flex align="center" gap={16} style={{ marginBottom: 18 }}>
         <Avatar
           size={72}
-          src={avatarUrl || undefined}
-          icon={!avatarUrl ? <UserOutlined /> : undefined}
+          src={avatarSrc}
+          icon={!avatarSrc ? <UserOutlined /> : undefined}
           style={{ flexShrink: 0, backgroundColor: '#1677ff' }}
         />
         <Flex vertical gap={6}>
           <Typography.Text strong>Ảnh đại diện</Typography.Text>
           <Space size="small">
-            <Button size="small" icon={<CameraOutlined />} onClick={() => fileInputRef.current?.click()}>
+            <Button
+              size="small"
+              icon={<CameraOutlined />}
+              loading={uploadingAvatar}
+              onClick={() => fileInputRef.current?.click()}
+            >
               Chọn ảnh
             </Button>
-            {avatarUrl && (
-              <Button size="small" danger icon={<DeleteOutlined />} onClick={() => setAvatarUrl(null)}>
+            {user?.avatarUrl && (
+              <Button size="small" danger icon={<DeleteOutlined />} loading={uploadingAvatar} onClick={handleDeleteAvatar}>
                 Xóa ảnh
               </Button>
             )}
           </Space>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            Hỗ trợ JPG, PNG, WebP (tự động nén gọn khi lưu).
+            Hỗ trợ JPG, PNG, WebP (tối đa 5MB), lưu trực tiếp vào thư mục ảnh.
           </Typography.Text>
           <input
             ref={fileInputRef}

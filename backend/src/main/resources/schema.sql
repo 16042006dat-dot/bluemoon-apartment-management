@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS users (
     email              VARCHAR(100) NULL,
     id_card            VARCHAR(20)  NULL,                    -- CCCD/CMND cá nhân
     gender             VARCHAR(10)  NULL,                    -- Nam / Nữ / Khác
-    avatar_url         MEDIUMTEXT   NULL,                    -- Ảnh đại diện (URL hoặc data URL)
+    avatar_url         VARCHAR(255) NULL,                    -- Đường dẫn ảnh đại diện (/images/avatars/...)
     role               VARCHAR(20)  NOT NULL DEFAULT 'USER', -- ADMIN / ACCOUNTANT / USER
     apartment_id       BIGINT       NULL,                    -- Căn hộ của cư dân (USER)
     enabled            BOOLEAN      NOT NULL DEFAULT TRUE,
@@ -105,7 +105,7 @@ CREATE TABLE IF NOT EXISTS bills (
     amount_paid   DECIMAL(15,2) NOT NULL DEFAULT 0,       -- Tổng các lần nộp trong bảng payments
     status        VARCHAR(20)   NOT NULL DEFAULT 'UNPAID', -- UNPAID / PARTIAL / PAID
     note                     VARCHAR(500)  NULL,                     -- Lý do hóa đơn thay đổi (đổi xe, truy thu, hoàn tiền)
-    payment_proof_url        MEDIUMTEXT    NULL,                     -- Ảnh chứng từ chuyển khoản do cư dân tải lên
+    payment_proof_url        VARCHAR(255)  NULL,                     -- Đường dẫn ảnh chứng từ chuyển khoản (/images/payment-proofs/...)
     payment_proof_uploaded_at DATETIME     NULL,                     -- Thời điểm cư dân tải ảnh chuyển khoản
     created_at               DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted_at    DATETIME      NULL,                     -- NULL = đang dùng, có giá trị = đã xóa mềm

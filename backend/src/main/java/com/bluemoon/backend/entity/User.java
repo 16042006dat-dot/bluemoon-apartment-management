@@ -49,8 +49,8 @@ public class User {
     @Column(length = 10)
     private String gender;
 
-    /** Ảnh đại diện (URL hoặc ảnh nén base64 data URL). */
-    @Column(name = "avatar_url", columnDefinition = "MEDIUMTEXT")
+    /** Đường dẫn file ảnh đại diện (/images/avatars/...). */
+    @Column(name = "avatar_url", length = 255)
     private String avatarUrl;
 
     @Enumerated(EnumType.STRING)

@@ -3,7 +3,6 @@ package com.bluemoon.backend.service;
 import com.bluemoon.backend.dto.bill.BillAmountUpdateRequest;
 import com.bluemoon.backend.dto.bill.BillDetail;
 import com.bluemoon.backend.dto.bill.BillFilter;
-import com.bluemoon.backend.dto.bill.BillProofUploadRequest;
 import com.bluemoon.backend.dto.bill.BillSummary;
 import com.bluemoon.backend.dto.bill.PaymentCreateRequest;
 import com.bluemoon.backend.dto.bill.PaymentRefundRequest;
@@ -27,6 +26,7 @@ import com.bluemoon.backend.util.SearchUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -50,6 +50,7 @@ public class BillService {
     private final FeeCalculator feeCalculator;
     private final SoftDeleteService softDeleteService;
     private final VehicleBillingService vehicleBillingService;
+    private final FileStorageService fileStorageService;
     private final BillMapper mapper;
     private final ActivityLogService activityLogService;
 
@@ -146,9 +147,9 @@ public class BillService {
         return getDetail(billId);
     }
 
-    /** Lưu ảnh chứng từ chuyển khoản do cư dân gửi lên để Ban quản trị kiểm tra và xác nhận. */
+    /** Lưu ảnh chứng từ chuyển khoản vào thư mục image/payment-proofs và cập nhật đường dẫn vào hóa đơn. */
     @Transactional
-    public BillSummary uploadPaymentProof(Long billId, Long apartmentId, String username, BillProofUploadRequest request) {
+    public BillSummary uploadPaymentProof(Long billId, Long apartmentId, String username, MultipartFile file, String rawNote) {
         Bill bill = billRepository.findForUpdate(billId).orElseThrow(() -> notFound(billId));
         if (!apartmentId.equals(bill.getApartment().getId())) {
             throw notFound(billId);
@@ -156,15 +157,14 @@ public class BillService {
         if (bill.getStatus() == BillStatus.PAID) {
             throw new ConflictException("Hóa đơn này đã được xác nhận thanh toán đủ");
         }
-        String url = SearchUtil.trimToNull(request.proofImageUrl());
-        if (url == null
-                || (!url.startsWith("data:image/") && !url.startsWith("https://") && !url.startsWith("http://"))) {
-            throw new BadRequestException("Định dạng ảnh chuyển khoản không hợp lệ");
-        }
-        bill.setPaymentProofUrl(url);
+        String oldProof = bill.getPaymentProofUrl();
+        String newUrl = fileStorageService.storeImage(file, FileStorageService.PAYMENT_PROOFS_FOLDER, "bill_" + billId);
+        bill.setPaymentProofUrl(newUrl);
         bill.setPaymentProofUploadedAt(LocalDateTime.now());
-        String extraNote = SearchUtil.trimToNull(request.note());
+        String extraNote = SearchUtil.trimToNull(rawNote);
         bill.addNote(extraNote != null ? "Cư dân gửi ảnh CK: " + extraNote : "Cư dân đã gửi ảnh chứng từ chuyển khoản");
+        billRepository.save(bill);
+        fileStorageService.deleteIfLocal(oldProof);
         activityLogService.recordForUser(username, "UPLOAD_PROOF", "PAYMENT",
                 "Cư dân căn hộ " + bill.getApartment().getApartmentCode()
                         + " gửi ảnh chuyển khoản (" + bill.getFeePeriod().getName() + ")");

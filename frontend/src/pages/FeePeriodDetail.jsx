@@ -32,7 +32,7 @@ import {
   ReloadOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import axiosClient from '../api/axiosClient';
+import axiosClient, { resolveImageUrl } from '../api/axiosClient';
 import ReceiptModal from '../components/ReceiptModal';
 import { DELETED_COLUMNS, DeletedSwitch, RestoreButton } from '../components/DeletedView';
 import { formatDate, formatDateTime, formatMoney, moneyInputProps } from '../utils/format';
@@ -399,7 +399,7 @@ function FeePeriodDetail() {
             </Descriptions>
             <Flex justify="center" style={{ padding: 10, background: '#fafafa', borderRadius: 10 }}>
               <Image
-                src={proofBill.paymentProofUrl}
+                src={resolveImageUrl(proofBill.paymentProofUrl)}
                 alt="Ảnh chứng từ chuyển khoản"
                 style={{ maxHeight: 420, objectFit: 'contain', borderRadius: 8 }}
               />
@@ -589,7 +589,7 @@ function FeePeriodDetail() {
             </Descriptions>
             <Flex justify="center" style={{ padding: 10, background: '#fafafa', borderRadius: 10 }}>
               <Image
-                src={proofBill.paymentProofUrl}
+                src={resolveImageUrl(proofBill.paymentProofUrl)}
                 alt="Ảnh chứng từ chuyển khoản"
                 style={{ maxHeight: 420, objectFit: 'contain', borderRadius: 8 }}
               />

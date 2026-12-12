@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** Dữ liệu tự cập nhật thông tin cá nhân (họ tên, CCCD, giới tính, ảnh đại diện). */
+/** Dữ liệu tự cập nhật thông tin cá nhân (họ tên, CCCD, giới tính). */
 public record ProfileUpdateRequest(
         @NotBlank(message = "Nhập họ tên")
         @Size(max = 100, message = "Họ tên tối đa 100 ký tự")
@@ -15,8 +15,5 @@ public record ProfileUpdateRequest(
         String idCard,
 
         @Size(max = 10, message = "Giới tính tối đa 10 ký tự")
-        String gender,
-
-        @Size(max = 300_000, message = "Ảnh đại diện quá lớn, vui lòng chọn ảnh nhỏ hơn")
-        String avatarUrl
+        String gender
 ) {}

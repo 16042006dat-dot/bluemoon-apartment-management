@@ -18,6 +18,7 @@ public interface ResidentMapper {
 
     @Mapping(target = "apartmentId", source = "apartment.id")
     @Mapping(target = "apartmentCode", source = "apartment.apartmentCode")
+    @Mapping(target = "avatarUrl", ignore = true)
     ResidentSummary toSummary(Resident resident);
 
     @Mapping(target = "apartmentId", source = "apartment.id")

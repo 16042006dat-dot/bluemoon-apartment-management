@@ -2,7 +2,6 @@ package com.bluemoon.backend.controller.user;
 
 import com.bluemoon.backend.dto.apartment.ApartmentDetail;
 import com.bluemoon.backend.dto.bill.BillDetail;
-import com.bluemoon.backend.dto.bill.BillProofUploadRequest;
 import com.bluemoon.backend.dto.bill.BillSummary;
 import com.bluemoon.backend.dto.feedback.FeedbackCreateRequest;
 import com.bluemoon.backend.dto.feedback.FeedbackSummary;
@@ -14,8 +13,10 @@ import com.bluemoon.backend.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -44,12 +45,13 @@ public class ResidentController {
         return userService.getMyBillDetail(authentication.getName(), id);
     }
 
-    /** Cư dân tải ảnh chứng từ đã chuyển khoản lên để Ban quản trị đối chiếu. */
-    @PostMapping("/my-bills/{id}/proof")
+    /** Cư dân tải ảnh chứng từ đã chuyển khoản lên thư mục image/payment-proofs. */
+    @PostMapping(value = "/my-bills/{id}/proof", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public BillSummary uploadBillProof(@PathVariable Long id,
-                                       @Valid @RequestBody BillProofUploadRequest request,
+                                       @RequestParam("file") MultipartFile file,
+                                       @RequestParam(value = "note", required = false) String note,
                                        Authentication authentication) {
-        return userService.uploadMyBillProof(authentication.getName(), id, request);
+        return userService.uploadMyBillProof(authentication.getName(), id, file, note);
     }
 
     @GetMapping("/my-vehicles")

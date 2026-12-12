@@ -14,7 +14,9 @@ import com.bluemoon.backend.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.security.core.Authentication;
 import java.util.Map;
 
@@ -52,10 +54,22 @@ public class AuthController {
         return authService.getProfile(authentication.getName());
     }
 
-    /** Tự cập nhật họ tên, CCCD, giới tính và ảnh đại diện của tài khoản đang đăng nhập. */
+    /** Tự cập nhật họ tên, CCCD và giới tính của tài khoản đang đăng nhập. */
     @PutMapping("/me")
     public UserSummary updateProfile(@Valid @RequestBody ProfileUpdateRequest request, Authentication authentication) {
         return userService.updateOwnProfile(authentication.getName(), request);
+    }
+
+    /** Tải ảnh đại diện mới lưu vào thư mục image/avatars. */
+    @PostMapping(value = "/me/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public UserSummary uploadAvatar(@RequestParam("file") MultipartFile file, Authentication authentication) {
+        return userService.uploadOwnAvatar(authentication.getName(), file);
+    }
+
+    /** Xóa ảnh đại diện hiện tại. */
+    @DeleteMapping("/me/avatar")
+    public UserSummary deleteAvatar(Authentication authentication) {
+        return userService.deleteOwnAvatar(authentication.getName());
     }
 
     /** Đổi email bước 1: gửi mã OTP 6 số tới địa chỉ email mới. */

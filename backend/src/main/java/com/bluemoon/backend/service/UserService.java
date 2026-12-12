@@ -4,7 +4,6 @@ import com.bluemoon.backend.dto.apartment.ApartmentDetail;
 import com.bluemoon.backend.dto.auth.ProfileUpdateRequest;
 import com.bluemoon.backend.dto.bill.BillDetail;
 import com.bluemoon.backend.dto.bill.BillFilter;
-import com.bluemoon.backend.dto.bill.BillProofUploadRequest;
 import com.bluemoon.backend.dto.bill.BillSummary;
 import com.bluemoon.backend.dto.user.*;
 import com.bluemoon.backend.dto.vehicle.VehicleFilter;
@@ -24,6 +23,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 import java.util.Locale;
 
@@ -40,6 +40,7 @@ public class UserService {
     private final VehicleService vehicleService;
     private final PasswordEncoder passwordEncoder;
     private final OtpService otpService;
+    private final FileStorageService fileStorageService;
     private final UserMapper mapper;
     private final ActivityLogService activityLogService;
 
@@ -120,16 +121,10 @@ public class UserService {
         activityLogService.recordForUser(username, "CHANGE_PASSWORD", "AUTH", "Đổi mật khẩu tài khoản");
     }
 
-    /** Tự cập nhật họ tên, CCCD, giới tính và ảnh đại diện; với cư dân tự đồng bộ CCCD & giới tính sang bảng nhân khẩu. */
+    /** Tự cập nhật họ tên, CCCD và giới tính; với cư dân tự đồng bộ CCCD & giới tính sang bảng nhân khẩu. */
+    @Transactional
     public UserSummary updateOwnProfile(String username, ProfileUpdateRequest request) {
         User user = findByUsername(username);
-        String avatar = SearchUtil.trimToNull(request.avatarUrl());
-        if (avatar != null
-                && !avatar.startsWith("data:image/")
-                && !avatar.startsWith("https://")
-                && !avatar.startsWith("http://")) {
-            throw new BadRequestException("Định dạng ảnh đại diện không hợp lệ");
-        }
         String newIdCard = SearchUtil.trimToNull(request.idCard());
         String newGender = SearchUtil.trimToNull(request.gender());
 
@@ -148,8 +143,33 @@ public class UserService {
         user.setFullName(SearchUtil.trimToNull(request.fullName()));
         user.setIdCard(newIdCard);
         user.setGender(newGender);
-        user.setAvatarUrl(avatar);
+        userRepository.save(user);
         activityLogService.recordForUser(username, "UPDATE", "USER", "Cập nhật thông tin cá nhân");
+        return toProfileSummary(user);
+    }
+
+    /** Tải ảnh đại diện mới lên thư mục image/avatars và lưu đường dẫn vào DB. */
+    @Transactional
+    public UserSummary uploadOwnAvatar(String username, MultipartFile file) {
+        User user = findByUsername(username);
+        String oldAvatar = user.getAvatarUrl();
+        String newUrl = fileStorageService.storeImage(file, FileStorageService.AVATARS_FOLDER, "user_" + user.getId());
+        user.setAvatarUrl(newUrl);
+        userRepository.save(user);
+        fileStorageService.deleteIfLocal(oldAvatar);
+        activityLogService.recordForUser(username, "UPDATE", "USER", "Cập nhật ảnh đại diện");
+        return toProfileSummary(user);
+    }
+
+    /** Xóa ảnh đại diện hiện tại khỏi thư mục image/avatars và DB. */
+    @Transactional
+    public UserSummary deleteOwnAvatar(String username) {
+        User user = findByUsername(username);
+        String oldAvatar = user.getAvatarUrl();
+        user.setAvatarUrl(null);
+        userRepository.save(user);
+        fileStorageService.deleteIfLocal(oldAvatar);
+        activityLogService.recordForUser(username, "UPDATE", "USER", "Xóa ảnh đại diện");
         return toProfileSummary(user);
     }
 
@@ -168,6 +188,7 @@ public class UserService {
     }
 
     /** Bước 2 đổi email: xác thực mã OTP đã gửi tới email mới rồi lưu thay đổi. */
+    @Transactional
     public UserSummary confirmChangeEmail(String username, String rawEmail, String otp) {
         User user = findByUsername(username);
         String email = normalizeEmail(rawEmail);
@@ -179,6 +200,7 @@ public class UserService {
         }
         otpService.verifyOtp(email, otp);
         user.setEmail(email);
+        userRepository.save(user);
         activityLogService.recordForUser(username, "UPDATE", "USER", "Đổi email cá nhân sang " + email);
         return toProfileSummary(user);
     }
@@ -256,9 +278,9 @@ public class UserService {
         return detail;
     }
 
-    /** Cư dân tải ảnh chứng từ đã chuyển khoản cho hóa đơn thuộc căn hộ mình. */
-    public BillSummary uploadMyBillProof(String username, Long billId, BillProofUploadRequest request) {
-        return billService.uploadPaymentProof(billId, myApartmentId(username), username, request);
+    /** Cư dân tải ảnh chứng từ đã chuyển khoản lên thư mục image/payment-proofs. */
+    public BillSummary uploadMyBillProof(String username, Long billId, MultipartFile file, String note) {
+        return billService.uploadPaymentProof(billId, myApartmentId(username), username, file, note);
     }
 
     @Transactional(readOnly = true)

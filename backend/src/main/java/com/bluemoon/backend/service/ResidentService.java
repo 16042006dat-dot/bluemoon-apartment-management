@@ -7,6 +7,7 @@ import com.bluemoon.backend.dto.resident.ResidentSummary;
 import com.bluemoon.backend.dto.resident.ResidentUpdateRequest;
 import com.bluemoon.backend.entity.Apartment;
 import com.bluemoon.backend.entity.Resident;
+import com.bluemoon.backend.entity.User;
 import com.bluemoon.backend.enums.ApartmentStatus;
 import com.bluemoon.backend.enums.ResidentStatus;
 import com.bluemoon.backend.exception.BadRequestException;
@@ -14,12 +15,15 @@ import com.bluemoon.backend.exception.ConflictException;
 import com.bluemoon.backend.exception.NotFoundException;
 import com.bluemoon.backend.mapper.ResidentMapper;
 import com.bluemoon.backend.repository.ResidentRepository;
+import com.bluemoon.backend.repository.UserRepository;
 import com.bluemoon.backend.util.ExcelExportUtil;
 import com.bluemoon.backend.util.SearchUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Quản lý nhân khẩu (chủ hộ, thành viên, tạm trú, tạm vắng).
@@ -30,14 +34,43 @@ import java.util.List;
 public class ResidentService {
 
     private final ResidentRepository residentRepository;
+    private final UserRepository userRepository;
     private final ApartmentService apartmentService;
     private final ResidentMapper mapper;
     private final ActivityLogService activityLogService;
 
     @Transactional(readOnly = true)
     public List<ResidentSummary> findAll(ResidentFilter filter) {
-        return residentRepository.search(filter.apartmentId(), filter.status(), SearchUtil.likePattern(filter.keyword()))
-                .stream().map(mapper::toSummary).toList();
+        List<Resident> residents = residentRepository.search(
+                filter.apartmentId(), filter.status(), SearchUtil.likePattern(filter.keyword()));
+        Map<Long, List<User>> usersWithAvatarByApt = userRepository.findWithApartmentAndAvatar().stream()
+                .collect(Collectors.groupingBy(u -> u.getApartment().getId()));
+        return residents.stream()
+                .map(r -> withAvatar(mapper.toSummary(r), resolveAvatar(r, usersWithAvatarByApt)))
+                .toList();
+    }
+
+    private static String resolveAvatar(Resident r, Map<Long, List<User>> usersByApt) {
+        if (r.getApartment() == null) {
+            return null;
+        }
+        List<User> aptUsers = usersByApt.get(r.getApartment().getId());
+        if (aptUsers == null || aptUsers.isEmpty()) {
+            return null;
+        }
+        return aptUsers.stream()
+                .filter(u -> u.getFullName() != null && u.getFullName().equalsIgnoreCase(r.getFullName()))
+                .map(User::getAvatarUrl)
+                .findFirst()
+                .orElseGet(() -> r.isHeadOfHousehold() ? aptUsers.get(0).getAvatarUrl() : null);
+    }
+
+    private static ResidentSummary withAvatar(ResidentSummary s, String avatarUrl) {
+        return new ResidentSummary(
+                s.id(), s.apartmentId(), s.apartmentCode(), s.fullName(), s.gender(),
+                s.dob(), s.idCard(), s.relation(), s.status(),
+                s.tempStartDate(), s.tempEndDate(), s.tempNote(), avatarUrl
+        );
     }
 
     @Transactional(readOnly = true)
