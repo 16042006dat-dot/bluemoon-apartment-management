@@ -45,13 +45,13 @@ import java.util.stream.Collectors;
  * (đã bị .gitignore chặn) để giao cho cư dân; không ghi ra log.
  * Chỉ tạo những căn / hộ / tài khoản còn thiếu nên chạy lại nhiều lần không bị trùng;
  * dữ liệu sinh theo mã căn hộ nên lần nào chạy cũng ra giống nhau.
- * Chỉ dùng cho test (ứng dụng thật không tự tạo dữ liệu mẫu): bật bằng bluemoon.seed.enabled=true trong @SpringBootTest.
+ * Tắt bằng bluemoon.seed.enabled=false trong application.properties / .env.
  */
 @Slf4j
 @Component
 @Order(3)
 @RequiredArgsConstructor
-@ConditionalOnProperty(name = "bluemoon.seed.enabled", havingValue = "true")
+@ConditionalOnProperty(name = "bluemoon.seed.enabled", havingValue = "true", matchIfMissing = true)
 public class DataSeeder implements CommandLineRunner {
 
     static final int TOTAL_FLOORS = 10;
@@ -287,7 +287,7 @@ public class DataSeeder implements CommandLineRunner {
         Resident resident = new Resident();
         resident.setApartment(apartment);
         resident.setFullName(fullName);
-        resident.setGender(male ? "Nam" : "Nữ");
+        resident.setGender(male ? ExtraDataSeeder.MALE : ExtraDataSeeder.FEMALE);
         resident.setDob(dob);
         resident.setRelation(relation);
         resident.setStatus(ResidentStatus.RESIDENT);

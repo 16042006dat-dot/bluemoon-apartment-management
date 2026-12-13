@@ -1,6 +1,7 @@
 package com.bluemoon.backend.repository;
 
 import com.bluemoon.backend.entity.FeePeriod;
+import com.bluemoon.backend.enums.CalculationMethod;
 import com.bluemoon.backend.enums.VehicleType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -15,6 +16,9 @@ public interface FeePeriodRepository extends JpaRepository<FeePeriod, Long> {
 
     /** Tính cả đợt thu đã xóa mềm (dòng vẫn còn trong DB). */
     boolean existsByFeeTypeId(Long feeTypeId);
+
+    /** Tính cả đợt thu đã xóa mềm. */
+    boolean existsByFeeTypeCalculationMethod(CalculationMethod method);
 
     long countByFeeTypeIdAndDeletedAtIsNull(Long feeTypeId);
 

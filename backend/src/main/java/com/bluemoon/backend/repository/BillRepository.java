@@ -20,6 +20,8 @@ public interface BillRepository extends JpaRepository<Bill, Long> {
 
     boolean existsByFeePeriodIdAndApartmentIdAndDeletedAtIsNull(Long feePeriodId, Long apartmentId);
 
+    boolean existsByPaymentProofUrlIsNotNull();
+
     /** Khóa dòng hóa đơn khi thu tiền để 2 người thu cùng lúc không ghi đè nhau. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT b FROM Bill b WHERE b.id = :id AND b.deletedAt IS NULL")
