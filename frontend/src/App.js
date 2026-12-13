@@ -53,7 +53,7 @@ import ProfileModal from './components/ProfileModal';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider, useThemeMode } from './context/ThemeContext';
 import { ROLES } from './utils/constants';
-import { formatMoney } from './utils/format';
+import { formatDateTime, formatMoney } from './utils/format';
 import ActivityLogs from './pages/ActivityLogs';
 import Apartments from './pages/Apartments';
 import FeePeriodDetail from './pages/FeePeriodDetail';
@@ -228,6 +228,7 @@ function MainLayout() {
           id: `notice-${n.id}`,
           title: n.title,
           desc: n.message,
+          time: n.createdAt ? formatDateTime(n.createdAt) : '',
           path: '/my-payments',
           isNotice: true,
         }));
@@ -241,25 +242,40 @@ function MainLayout() {
           }));
         setAlerts([...noticeAlerts, ...unpaidAlerts]);
       });
-    } else if (user?.role === 'ADMIN') {
+    } else if (user?.role === 'ADMIN' || user?.role === 'ACCOUNTANT') {
       setUnreadNoticeCount(0);
+      const isAdmin = user?.role === 'ADMIN';
       Promise.all([
-        axiosClient.get('/admin/feedbacks', { params: { status: 'PENDING' } }).catch(() => []),
-        axiosClient.get('/admin/users', { params: { enabled: false } }).catch(() => []),
-      ]).then(([feedbackList, pendingUsers]) => {
+        axiosClient.get('/admin/bills').catch(() => []),
+        isAdmin ? axiosClient.get('/admin/feedbacks', { params: { status: 'PENDING' } }).catch(() => []) : Promise.resolve([]),
+        isAdmin ? axiosClient.get('/admin/users', { params: { enabled: false } }).catch(() => []) : Promise.resolve([]),
+      ]).then(([billList, feedbackList, pendingUsers]) => {
+        const paymentAlerts = billList
+          .filter((b) => b.paymentProofUrl && b.status !== 'PAID')
+          .sort((a, b) => new Date(b.paymentProofUploadedAt || 0) - new Date(a.paymentProofUploadedAt || 0))
+          .map((b) => ({
+            id: `pay-${b.id}`,
+            title: `Cần xác nhận thanh toán — Căn ${b.apartmentCode}`,
+            desc: `${b.ownerName || 'Cư dân'} đã đóng ${b.feeTypeName} (${b.feePeriodName})`,
+            time: b.paymentProofUploadedAt ? formatDateTime(b.paymentProofUploadedAt) : '',
+            path: `/fee-periods/${b.feePeriodId}`,
+            highlight: true,
+          }));
         const fbAlerts = feedbackList.map((f) => ({
           id: `fb-${f.id}`,
           title: `Phản ánh từ căn ${f.apartmentCode}: ${f.title}`,
           desc: `${f.username} vừa gửi phản ánh chờ xử lý`,
+          time: f.createdAt ? formatDateTime(f.createdAt) : '',
           path: '/feedbacks',
         }));
         const userAlerts = pendingUsers.map((u) => ({
           id: `user-${u.id}`,
           title: `Tài khoản mới chờ duyệt: ${u.fullName || u.username}`,
           desc: `Căn hộ ${u.apartmentCode || '—'} (@${u.username})`,
+          time: u.createdAt ? formatDateTime(u.createdAt) : '',
           path: '/users',
         }));
-        setAlerts([...fbAlerts, ...userAlerts]);
+        setAlerts([...paymentAlerts, ...fbAlerts, ...userAlerts]);
       });
     }
   };
@@ -269,9 +285,11 @@ function MainLayout() {
     const timer = setInterval(loadAlerts, 15000);
     const onFocus = () => loadAlerts();
     window.addEventListener('focus', onFocus);
+    window.addEventListener('bluemoon:refresh-alerts', onFocus);
     return () => {
       clearInterval(timer);
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('bluemoon:refresh-alerts', onFocus);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.role, location.pathname]);
@@ -345,7 +363,7 @@ function MainLayout() {
   ];
 
   const notificationContent = (
-    <div style={{ width: 320 }}>
+    <div style={{ width: 380 }}>
       <Flex justify="space-between" align="center" style={{ marginBottom: 8 }}>
         <Typography.Text strong>Thông báo ({alerts.length})</Typography.Text>
         {user?.role === 'USER' && unreadNoticeCount > 0 && (
@@ -359,23 +377,34 @@ function MainLayout() {
           Không có thông báo mới. Hệ thống đang hoạt động ổn định.
         </Typography.Text>
       ) : (
-        <Flex vertical gap={8} style={{ maxHeight: 260, overflowY: 'auto' }}>
-          {alerts.slice(0, 6).map((a) => (
+        <Flex vertical gap={8} style={{ maxHeight: 340, overflowY: 'auto' }}>
+          {alerts.slice(0, 20).map((a) => (
             <div
               key={a.id}
               onClick={() => navigate(a.path)}
               style={{
                 padding: '8px 10px',
                 borderRadius: 10,
-                background: 'var(--bm-icon-cream)',
-                border: '1px solid var(--bm-gold-border)',
+                background: a.highlight ? 'rgba(22, 119, 255, 0.08)' : 'var(--bm-icon-cream)',
+                border: a.highlight ? '1px solid rgba(22, 119, 255, 0.35)' : '1px solid var(--bm-gold-border)',
                 cursor: 'pointer',
               }}
             >
-              <Typography.Text strong style={{ fontSize: 12.5, display: 'block', color: 'var(--bm-text-primary)' }}>
-                {a.title}
+              <Flex justify="space-between" align="flex-start" gap={8}>
+                <Typography.Text strong style={{ fontSize: 12.5, color: 'var(--bm-text-primary)' }}>
+                  {a.title}
+                </Typography.Text>
+                {a.time && (
+                  <Typography.Text
+                    style={{ fontSize: 11, color: 'var(--bm-text-secondary)', whiteSpace: 'nowrap', flexShrink: 0 }}
+                  >
+                    {a.time}
+                  </Typography.Text>
+                )}
+              </Flex>
+              <Typography.Text style={{ fontSize: 12, color: 'var(--bm-text-secondary)', display: 'block', marginTop: 2 }}>
+                {a.desc}
               </Typography.Text>
-              <Typography.Text style={{ fontSize: 12, color: 'var(--bm-text-secondary)' }}>{a.desc}</Typography.Text>
             </div>
           ))}
         </Flex>

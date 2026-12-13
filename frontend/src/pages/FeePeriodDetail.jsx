@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
+  Alert,
   App,
   Button,
   Card,
@@ -110,6 +111,7 @@ function FeePeriodDetail() {
       });
       message.success(`Đã thu ${formatMoney(values.amountPaid)} của căn ${bill.apartmentCode}`);
       setPaying(null);
+      window.dispatchEvent(new Event('bluemoon:refresh-alerts'));
       load();
     } catch (err) {
       message.error(err.message);
@@ -219,6 +221,7 @@ function FeePeriodDetail() {
   };
 
   const voluntary = period?.calculationMethod === 'VOLUNTARY';
+  const pendingProofBills = bills.filter((b) => !deleted && b.paymentProofUrl && b.status !== 'PAID');
   const search = keyword.trim().toLowerCase();
   const visibleBills = bills.filter(
     (b) =>
@@ -351,6 +354,16 @@ function FeePeriodDetail() {
       </Card>
 
       <Card>
+        {pendingProofBills.length > 0 && (
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 16 }}
+            title={`Có ${pendingProofBills.length} hóa đơn cư dân đã gửi chứng từ chuyển khoản chờ xác nhận: ${pendingProofBills
+              .map((b) => b.apartmentCode)
+              .join(', ')}. Bấm "Xem ảnh CK" hoặc "Thu tiền" để xác nhận.`}
+          />
+        )}
         <Flex gap="small" wrap style={{ marginBottom: 16 }}>
           <DeletedSwitch value={deleted} onChange={setDeleted} />
           <Input.Search

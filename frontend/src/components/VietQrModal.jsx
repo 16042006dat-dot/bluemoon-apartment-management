@@ -32,7 +32,7 @@ function VietQrModal({ bill, onClose, onUploaded }) {
 
   const amount = Math.max(0, Math.round(Number(bill.remaining || bill.amountDue || 0)));
   const transferContent = `BM ${bill.apartmentCode || ''} ${bill.feePeriodName || ''}`.trim();
-  const qrUrl = '/vietqr-bluemoon.jpg';
+  const qrUrl = '/vietqr-bluemoon.jpg?v=2';
 
   const copyContent = async () => {
     try {
@@ -124,7 +124,7 @@ function VietQrModal({ bill, onClose, onUploaded }) {
         <Descriptions bordered size="small" column={1} style={{ width: '100%' }}>
           <Descriptions.Item label="Ngân hàng">SAIGONBANK</Descriptions.Item>
           <Descriptions.Item label="Số tài khoản">000870406001484</Descriptions.Item>
-          <Descriptions.Item label="Chủ tài khoản">UBMT TO QUOC VIET NAM</Descriptions.Item>
+          <Descriptions.Item label="Chủ tài khoản">BQL chung cư Bluemoon</Descriptions.Item>
           <Descriptions.Item label="Số tiền thanh toán">
             <Typography.Text strong style={{ color: '#1D4ED8', fontSize: 15 }}>
               {amount > 0 ? formatMoney(amount) : 'Tùy tâm (khoản tự nguyện)'}
