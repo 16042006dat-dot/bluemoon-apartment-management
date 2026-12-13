@@ -25,6 +25,7 @@ import {
 import axiosClient from '../api/axiosClient';
 import ResidentsModal from '../components/ResidentsModal';
 import { APARTMENT_STATUS, renderTag } from '../utils/constants';
+import { validateForm } from '../utils/form';
 
 function Apartments() {
   const { message } = App.useApp();
@@ -73,7 +74,8 @@ function Apartments() {
   };
 
   const handleSave = async () => {
-    const values = await form.validateFields();
+    const values = await validateForm(form, message);
+    if (!values) return;
     setSaving(true);
     try {
       if (editing) {

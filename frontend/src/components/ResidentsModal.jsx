@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import axiosClient from '../api/axiosClient';
 import { formatDate } from '../utils/format';
 import { RESIDENT_STATUS, renderTag, toOptions } from '../utils/constants';
+import { validateForm } from '../utils/form';
 
 const RELATIONS = ['Chủ hộ', 'Vợ', 'Chồng', 'Con', 'Bố', 'Mẹ', 'Anh/Chị/Em', 'Người thuê', 'Khác'];
 const GENDERS = ['Nam', 'Nữ', 'Khác'].map((v) => ({ value: v, label: v }));
@@ -67,7 +68,8 @@ function ResidentsModal({ apartmentId, open, onClose, onChanged }) {
   };
 
   const handleSave = async () => {
-    const values = await form.validateFields();
+    const values = await validateForm(form, message);
+    if (!values) return;
     const { tempRange, ...rest } = values;
     const body = {
       ...rest,

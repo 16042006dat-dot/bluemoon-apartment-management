@@ -36,6 +36,7 @@ import axiosClient, { resolveImageUrl } from '../api/axiosClient';
 import ReceiptModal from '../components/ReceiptModal';
 import { DELETED_COLUMNS, DeletedSwitch, RestoreButton } from '../components/DeletedView';
 import { formatDate, formatDateTime, formatMoney, moneyInputProps } from '../utils/format';
+import { validateForm } from '../utils/form';
 import { BILL_STATUS, PERIOD_STATUS, renderTag, toOptions } from '../utils/constants';
 
 /** Lý do hóa đơn thay đổi: thêm / đổi / xóa xe, truy thu, hoàn tiền. */
@@ -98,7 +99,8 @@ function FeePeriodDetail() {
   };
 
   const handlePay = async () => {
-    const values = await form.validateFields();
+    const values = await validateForm(form, message);
+    if (!values) return;
     setSaving(true);
     try {
       const { bill } = await axiosClient.post(`/admin/bills/${paying.id}/payments`, {
@@ -131,7 +133,8 @@ function FeePeriodDetail() {
   };
 
   const handleRefund = async () => {
-    const values = await refundForm.validateFields();
+    const values = await validateForm(refundForm, message);
+    if (!values) return;
     setSaving(true);
     try {
       await axiosClient.post(`/admin/bills/${refunding.id}/refunds`, values);
@@ -176,7 +179,8 @@ function FeePeriodDetail() {
   };
 
   const handleSaveAmount = async () => {
-    const values = await amountForm.validateFields();
+    const values = await validateForm(amountForm, message);
+    if (!values) return;
     setSaving(true);
     try {
       await axiosClient.put(`/admin/bills/${editingAmount.id}/amount`, values);

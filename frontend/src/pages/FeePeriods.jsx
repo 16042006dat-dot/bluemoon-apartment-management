@@ -22,6 +22,7 @@ import dayjs from 'dayjs';
 import axiosClient from '../api/axiosClient';
 import { DELETED_COLUMNS, DeletedSwitch, RestoreButton } from '../components/DeletedView';
 import { formatDate, formatMoney, moneyInputProps } from '../utils/format';
+import { validateForm } from '../utils/form';
 import { PERIOD_STATUS, renderTag, toOptions } from '../utils/constants';
 
 /** [ADMIN, KẾ TOÁN] Danh sách đợt thu; tạo đợt thu sẽ tự sinh hóa đơn cho các căn hộ. */
@@ -75,7 +76,8 @@ function FeePeriods() {
   };
 
   const handleSave = async () => {
-    const values = await form.validateFields();
+    const values = await validateForm(form, message);
+    if (!values) return;
     const body = {
       name: values.name,
       description: values.description,

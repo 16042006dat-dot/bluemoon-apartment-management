@@ -3,6 +3,7 @@ import { App, Button, Card, Flex, Form, Input, Modal, Select, Table, Tag, Typogr
 import { CheckCircleOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import axiosClient from '../api/axiosClient';
 import { formatDateTime } from '../utils/format';
+import { validateForm } from '../utils/form';
 
 export const FEEDBACK_CATEGORIES = {
   RESIDENT_INFO: { label: 'Thông tin nhân khẩu', color: 'blue' },
@@ -63,7 +64,8 @@ function Feedbacks() {
   };
 
   const handleResolve = async () => {
-    const values = await form.validateFields();
+    const values = await validateForm(form, message);
+    if (!values) return;
     setSaving(true);
     try {
       await axiosClient.put(`/admin/feedbacks/${resolving.id}/resolve`, values);

@@ -3,6 +3,7 @@ import { App, Button, Card, Flex, Form, Input, InputNumber, Modal, Popconfirm, S
 import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import axiosClient from '../api/axiosClient';
 import { formatMoney, moneyInputProps } from '../utils/format';
+import { validateForm } from '../utils/form';
 import { CALCULATION_METHODS, VEHICLE_TYPES, renderTag, toOptions } from '../utils/constants';
 
 const METHOD_HELP = {
@@ -44,7 +45,9 @@ function FeeTypes() {
   };
 
   const handleSave = async () => {
-    const { name, description, unitPrice, calculationMethod, vehicleType } = await form.validateFields();
+    const values = await validateForm(form, message);
+    if (!values) return;
+    const { name, description, unitPrice, calculationMethod, vehicleType } = values;
     setSaving(true);
     try {
       if (editing.id) {

@@ -27,6 +27,7 @@ import MoonOrbit3D from '../components/MoonOrbit3D';
 import ReceiptModal from '../components/ReceiptModal';
 import VietQrModal from '../components/VietQrModal';
 import { formatDate, formatDateTime, formatMoney } from '../utils/format';
+import { validateForm } from '../utils/form';
 import { BILL_STATUS, RESIDENT_STATUS, VEHICLE_TYPES, renderTag, toOptions } from '../utils/constants';
 import { FEEDBACK_CATEGORIES, FEEDBACK_STATUS } from './Feedbacks';
 
@@ -105,7 +106,8 @@ function MyPayments({ section = 'bills' }) {
   };
 
   const handleCreateFeedback = async () => {
-    const values = await feedbackForm.validateFields();
+    const values = await validateForm(feedbackForm, message);
+    if (!values) return;
     setSubmittingFeedback(true);
     try {
       await axiosClient.post('/user/my-feedbacks', values);

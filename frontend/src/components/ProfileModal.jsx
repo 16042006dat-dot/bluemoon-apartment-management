@@ -3,6 +3,7 @@ import { App, Avatar, Button, Divider, Flex, Form, Input, Modal, Select, Space, 
 import { CameraOutlined, DeleteOutlined, MailOutlined, SafetyCertificateOutlined, UserOutlined } from '@ant-design/icons';
 import axiosClient, { resolveImageUrl } from '../api/axiosClient';
 import { useAuth } from '../context/AuthContext';
+import { validateForm } from '../utils/form';
 
 const GENDER_OPTIONS = [
   { value: 'Nam', label: 'Nam' },
@@ -90,7 +91,9 @@ function ProfileModal({ open, onClose }) {
   };
 
   const handleSave = async () => {
-    const { fullName, idCard, gender } = await form.validateFields();
+    const values = await validateForm(form, message);
+    if (!values) return;
+    const { fullName, idCard, gender } = values;
     setSaving(true);
     try {
       const updated = await axiosClient.put('/auth/me', {

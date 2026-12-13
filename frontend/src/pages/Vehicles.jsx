@@ -26,6 +26,7 @@ import {
 import axiosClient from '../api/axiosClient';
 import { DELETED_COLUMNS, DeletedSwitch, RestoreButton } from '../components/DeletedView';
 import { formatMoney } from '../utils/format';
+import { validateForm } from '../utils/form';
 import { VEHICLE_TYPES, renderTag, toOptions } from '../utils/constants';
 
 /** [ADMIN] Quản lý xe gửi của các căn hộ. Tiền gửi xe = số xe đang gửi × đơn giá loại phí tương ứng. */
@@ -88,7 +89,8 @@ function Vehicles() {
   };
 
   const handleSave = async () => {
-    const values = await form.validateFields();
+    const values = await validateForm(form, message);
+    if (!values) return;
     setSubmitting(true);
     try {
       if (editing?.id) {

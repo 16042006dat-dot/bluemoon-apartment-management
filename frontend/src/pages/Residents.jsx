@@ -27,6 +27,7 @@ import {
 import dayjs from 'dayjs';
 import axiosClient, { resolveImageUrl } from '../api/axiosClient';
 import { formatDate } from '../utils/format';
+import { validateForm } from '../utils/form';
 
 export const RESIDENT_STATUS = {
   RESIDENT: { label: 'Thường trú', color: 'green' },
@@ -142,7 +143,8 @@ function Residents() {
   };
 
   const handleSave = async () => {
-    const values = await form.validateFields();
+    const values = await validateForm(form, message);
+    if (!values) return;
     const payload = {
       apartmentId: values.apartmentId,
       fullName: values.fullName.trim(),
