@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { App, Button, Form, Input, Modal } from 'antd';
 import axiosClient from '../api/axiosClient';
 import { PASSWORD_RULES, confirmPasswordRules } from '../utils/constants';
+import { validateForm } from '../utils/form';
 
 /** [ADMIN] Đặt lại mật khẩu cho tài khoản kế toán (user = null thì đóng). Mật khẩu cư dân Admin không đổi được. */
 function UserPasswordModal({ user, onClose }) {
@@ -14,7 +15,9 @@ function UserPasswordModal({ user, onClose }) {
   }, [user, form]);
 
   const handleChange = async () => {
-    const { newPassword } = await form.validateFields();
+    const values = await validateForm(form, message);
+    if (!values) return;
+    const { newPassword } = values;
     const confirmed = await modal.confirm({
       title: `Đổi mật khẩu của ${user.username}?`,
       content: 'Mật khẩu cũ sẽ không dùng được nữa.',

@@ -37,6 +37,8 @@ public class AuthService {
     private final OtpService otpService;
     private final JwtUtils jwtUtils;
     private final UserMapper mapper;
+    private final UserService userService;
+    private final ActivityLogService activityLogService;
 
     @Transactional(readOnly = true)
     public LoginResponse login(LoginRequest request) {
@@ -53,7 +55,7 @@ public class AuthService {
             throw new UnauthorizedException("Tài khoản đã bị khóa hoặc đang chờ Ban quản lý duyệt");
         }
         String token = jwtUtils.generateToken(user.getUsername(), user.getRole().name());
-        return new LoginResponse(token, "Bearer", jwtUtils.getExpirationMs(), mapper.toSummary(user));
+        return new LoginResponse(token, "Bearer", jwtUtils.getExpirationMs(), userService.toProfileSummary(user));
     }
 
     /** Đăng ký bước 1: gửi mã OTP tới email (từ chối nếu email đã có tài khoản). */
@@ -95,7 +97,7 @@ public class AuthService {
     @Transactional(readOnly = true)
     public UserSummary getProfile(String username) {
         return userRepository.findByUsername(username)
-                .map(mapper::toSummary)
+                .map(userService::toProfileSummary)
                 .orElseThrow(() -> new UnauthorizedException("Tài khoản không tồn tại"));
     }
 
@@ -111,6 +113,8 @@ public class AuthService {
         User user = findByEmail(request.email());
         otpService.verifyOtp(user.getEmail(), request.otp());
         user.setPassword(passwordEncoder.encode(request.newPassword()));
+        activityLogService.recordForUser(user.getUsername(), "RESET_PASSWORD", "AUTH",
+                "Đặt lại mật khẩu qua OTP email");
     }
 
     private User findByEmail(String rawEmail) {

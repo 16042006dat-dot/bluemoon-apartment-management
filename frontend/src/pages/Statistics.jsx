@@ -3,6 +3,7 @@ import { App, Button, Card, Col, Empty, Flex, Row, Select, Statistic, Table, Typ
 import { FileExcelOutlined, ReloadOutlined } from '@ant-design/icons';
 import Chart from 'react-apexcharts';
 import axiosClient from '../api/axiosClient';
+import { useThemeMode } from '../context/ThemeContext';
 import { formatMoney } from '../utils/format';
 import { BILL_STATUS, renderTag } from '../utils/constants';
 
@@ -22,6 +23,7 @@ const shortMoney = (value) => {
 /** [ADMIN, KẾ TOÁN] Thống kê đóng góp: tổng thu theo đợt, tỷ lệ đóng, hộ chưa nộp, xuất Excel. */
 function Statistics() {
   const { message } = App.useApp();
+  const { isDark } = useThemeMode();
 
   const [stats, setStats] = useState(null);
   const [periods, setPeriods] = useState([]);
@@ -102,20 +104,32 @@ function Statistics() {
   // Backend trả đợt mới nhất trước; biểu đồ vẽ từ cũ đến mới
   const chartPeriods = (stats?.periods || []).slice(0, MAX_PERIODS).reverse();
 
+  const chartPrimaryText = isDark ? '#F8FAFC' : '#14213D';
+  const chartSecondaryText = isDark ? '#CBD5E1' : '#5C677D';
+  const chartGridColor = isDark ? 'rgba(212, 175, 55, 0.16)' : '#f0f0f0';
+
   const donutOptions = {
+    theme: { mode: isDark ? 'dark' : 'light' },
     labels: ['Đã đóng đủ', 'Chưa đóng đủ'],
     colors: COLORS,
-    legend: { position: 'bottom' },
-    stroke: { width: 2, colors: ['#fff'] },
+    legend: { position: 'bottom', labels: { colors: chartSecondaryText } },
+    stroke: { width: 2, colors: [isDark ? '#0D1D35' : '#fff'] },
     dataLabels: { enabled: false },
-    tooltip: { y: { formatter: (value) => `${value} hóa đơn` } },
+    tooltip: { theme: isDark ? 'dark' : 'light', y: { formatter: (value) => `${value} hóa đơn` } },
     plotOptions: {
       pie: {
         donut: {
           size: '70%',
           labels: {
             show: true,
-            total: { show: true, showAlways: true, label: 'Tỷ lệ đóng', formatter: () => `${stats?.completionRate ?? 0}%` },
+            value: { color: chartPrimaryText },
+            total: {
+              show: true,
+              showAlways: true,
+              label: 'Tỷ lệ đóng',
+              color: chartSecondaryText,
+              formatter: () => `${stats?.completionRate ?? 0}%`,
+            },
           },
         },
       },
@@ -124,15 +138,19 @@ function Statistics() {
 
   const columnOptions = {
     chart: { stacked: true, toolbar: { show: false } },
+    theme: { mode: isDark ? 'dark' : 'light' },
     colors: COLORS,
-    xaxis: { categories: chartPeriods.map((p) => [p.feeTypeName, p.name]) },
-    yaxis: { labels: { formatter: shortMoney } },
-    tooltip: { shared: true, intersect: false, y: { formatter: formatMoney } },
+    xaxis: {
+      categories: chartPeriods.map((p) => [p.feeTypeName, p.name]),
+      labels: { style: { colors: chartSecondaryText } },
+    },
+    yaxis: { labels: { style: { colors: chartSecondaryText }, formatter: shortMoney } },
+    tooltip: { theme: isDark ? 'dark' : 'light', shared: true, intersect: false, y: { formatter: formatMoney } },
     plotOptions: { bar: { columnWidth: '40%', borderRadius: 4, borderRadiusApplication: 'end' } },
-    stroke: { width: 2, colors: ['#fff'] },
+    stroke: { width: 2, colors: [isDark ? '#0D1D35' : '#fff'] },
     dataLabels: { enabled: false },
-    legend: { position: 'bottom' },
-    grid: { borderColor: '#f0f0f0' },
+    legend: { position: 'bottom', labels: { colors: chartSecondaryText } },
+    grid: { borderColor: chartGridColor },
   };
   const columnSeries = [
     { name: 'Đã thu', data: chartPeriods.map((p) => Number(p.totalCollected)) },

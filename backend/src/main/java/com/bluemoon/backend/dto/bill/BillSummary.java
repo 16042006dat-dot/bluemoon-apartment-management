@@ -20,6 +20,8 @@ public record BillSummary(
         BigDecimal remaining,
         BillStatus status,
         String note,
+        String paymentProofUrl,
+        LocalDateTime paymentProofUploadedAt,
         LocalDateTime deletedAt,
         String deletedByName
 ) {}

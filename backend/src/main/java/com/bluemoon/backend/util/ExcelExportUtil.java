@@ -1,9 +1,14 @@
 package com.bluemoon.backend.util;
 
 import com.bluemoon.backend.dto.statistics.ContributionStatistics;
+import com.bluemoon.backend.entity.Apartment;
 import com.bluemoon.backend.entity.Bill;
 import com.bluemoon.backend.entity.Payment;
+import com.bluemoon.backend.entity.Resident;
+import com.bluemoon.backend.entity.Vehicle;
+import com.bluemoon.backend.enums.ApartmentStatus;
 import com.bluemoon.backend.enums.BillStatus;
+import com.bluemoon.backend.enums.ResidentStatus;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -27,6 +32,22 @@ public final class ExcelExportUtil {
             "Số tiền (VNĐ)", "Người thu", "Ghi chú"};
     private static final int[] PAYMENT_WIDTHS = {6, 13, 12, 22, 18, 16, 24, 30};
 
+    private static final String[] RESIDENT_HEADERS = {
+            "STT", "Mã căn hộ", "Họ tên", "Giới tính", "Ngày sinh", "Số CCCD/CMND",
+            "Quan hệ", "Tình trạng cư trú", "Từ ngày", "Đến ngày", "Ghi chú tạm trú/vắng"
+    };
+    private static final int[] RESIDENT_WIDTHS = {6, 12, 24, 10, 14, 18, 16, 16, 14, 14, 28};
+
+    private static final String[] APARTMENT_HEADERS = {
+            "STT", "Mã căn hộ", "Tầng", "Diện tích (m²)", "Chủ hộ", "Số điện thoại", "Số nhân khẩu", "Trạng thái"
+    };
+    private static final int[] APARTMENT_WIDTHS = {6, 12, 8, 14, 24, 16, 14, 14};
+
+    private static final String[] VEHICLE_HEADERS = {
+            "STT", "Biển số", "Loại xe", "Hãng / Màu", "Mã căn hộ", "Chủ hộ", "Trạng thái"
+    };
+    private static final int[] VEHICLE_WIDTHS = {6, 16, 12, 20, 12, 24, 14};
+
     private ExcelExportUtil() {
     }
 
@@ -40,6 +61,112 @@ public final class ExcelExportUtil {
             return out.toByteArray();
         } catch (IOException e) {
             throw new UncheckedIOException("Không tạo được file Excel", e);
+        }
+    }
+
+    /** Xuất báo cáo nhân khẩu & tạm trú/tạm vắng ra file Excel. */
+    public static byte[] exportResidentReport(String title, List<Resident> residents) {
+        try (Workbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Styles styles = new Styles(wb);
+            writeResidentSummary(wb.createSheet("Tổng hợp"), styles, title, residents);
+            writeResidents(wb.createSheet("Danh sách nhân khẩu"), styles, residents);
+            wb.write(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Không tạo được file Excel báo cáo nhân khẩu", e);
+        }
+    }
+
+    /** Xuất danh sách căn hộ ra file Excel. */
+    public static byte[] exportApartmentReport(List<Apartment> apartments) {
+        try (Workbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Styles styles = new Styles(wb);
+            Sheet sheet = wb.createSheet("Danh sách căn hộ");
+            header(sheet, styles, APARTMENT_HEADERS, APARTMENT_WIDTHS, apartments.size());
+            int r = 1;
+            for (Apartment a : apartments) {
+                Row row = sheet.createRow(r);
+                number(row, 0, r++, null);
+                text(row, 1, a.getApartmentCode(), null);
+                number(row, 2, a.getFloor(), null);
+                number(row, 3, a.getArea(), null);
+                text(row, 4, a.getOwnerName(), null);
+                text(row, 5, a.getPhoneNumber(), null);
+                number(row, 6, a.getNumberOfMembers(), null);
+                text(row, 7, a.getStatus() == ApartmentStatus.OCCUPIED ? "Đang ở" : "Trống", null);
+            }
+            wb.write(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Không tạo được file Excel danh sách căn hộ", e);
+        }
+    }
+
+    /** Xuất danh sách phương tiện ra file Excel. */
+    public static byte[] exportVehicleReport(List<Vehicle> vehicles) {
+        try (Workbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Styles styles = new Styles(wb);
+            Sheet sheet = wb.createSheet("Danh sách phương tiện");
+            header(sheet, styles, VEHICLE_HEADERS, VEHICLE_WIDTHS, vehicles.size());
+            int r = 1;
+            for (Vehicle v : vehicles) {
+                Row row = sheet.createRow(r);
+                number(row, 0, r++, null);
+                text(row, 1, v.getLicensePlate(), null);
+                text(row, 2, v.getVehicleType() == null ? "" : v.getVehicleType().getLabel(), null);
+                text(row, 3, v.getBrand(), null);
+                text(row, 4, v.getApartment() == null ? "" : v.getApartment().getApartmentCode(), null);
+                text(row, 5, v.getApartment() == null ? "" : v.getApartment().getOwnerName(), null);
+                boolean active = Boolean.TRUE.equals(v.getActive());
+                text(row, 6, active ? "Đang gửi" : "Ngừng gửi", active ? styles.green : styles.red);
+            }
+            wb.write(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Không tạo được file Excel danh sách phương tiện", e);
+        }
+    }
+
+    private static void writeResidentSummary(Sheet sheet, Styles s, String title, List<Resident> residents) {
+        text(sheet.createRow(0), 0, "BÁO CÁO NHÂN KHẨU CHUNG CƯ BLUEMOON", s.title);
+        text(sheet.createRow(1), 0, title, null);
+        Row exported = sheet.createRow(2);
+        text(exported, 0, "Ngày xuất", null);
+        date(exported, 1, LocalDate.now(), s);
+
+        long thuongTru = residents.stream().filter(r -> r.getStatus() == ResidentStatus.RESIDENT).count();
+        long tamTru = residents.stream().filter(r -> r.getStatus() == ResidentStatus.TEMP_RESIDENT).count();
+        long tamVang = residents.stream().filter(r -> r.getStatus() == ResidentStatus.TEMP_AWAY).count();
+        long nam = residents.stream().filter(r -> "Nam".equalsIgnoreCase(r.getGender())).count();
+        long nu = residents.stream().filter(r -> "Nữ".equalsIgnoreCase(r.getGender())).count();
+
+        int r = 4;
+        r = line(sheet, r, s, "Tổng số nhân khẩu", residents.size(), null);
+        r = line(sheet, r, s, "Thường trú", thuongTru, null);
+        r = line(sheet, r, s, "Tạm trú", tamTru, null);
+        r = line(sheet, r, s, "Tạm vắng", tamVang, null);
+        r = line(sheet, r, s, "Giới tính Nam", nam, null);
+        line(sheet, r, s, "Giới tính Nữ", nu, null);
+        sheet.setColumnWidth(0, 26 * 256);
+        sheet.setColumnWidth(1, 18 * 256);
+    }
+
+    private static void writeResidents(Sheet sheet, Styles s, List<Resident> residents) {
+        header(sheet, s, RESIDENT_HEADERS, RESIDENT_WIDTHS, residents.size());
+        int r = 1;
+        for (Resident res : residents) {
+            Row row = sheet.createRow(r);
+            row.createCell(0).setCellValue(r++);
+            text(row, 1, res.getApartment() == null ? "" : res.getApartment().getApartmentCode(), null);
+            text(row, 2, res.getFullName(), null);
+            text(row, 3, res.getGender(), null);
+            date(row, 4, res.getDob(), s);
+            text(row, 5, res.getIdCard(), null);
+            text(row, 6, res.getRelation(), null);
+            text(row, 7, res.getStatus() == null ? "" : res.getStatus().getLabel(), null);
+            date(row, 8, res.getTempStartDate(), s);
+            date(row, 9, res.getTempEndDate(), s);
+            text(row, 10, res.getTempNote(), null);
         }
     }
 

@@ -14,6 +14,7 @@ import com.bluemoon.backend.repository.BillRepository;
 import com.bluemoon.backend.repository.ResidentRepository;
 import com.bluemoon.backend.repository.UserRepository;
 import com.bluemoon.backend.repository.VehicleRepository;
+import com.bluemoon.backend.util.ExcelExportUtil;
 import com.bluemoon.backend.util.SearchUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -32,11 +33,20 @@ public class ApartmentService {
     private final UserRepository userRepository;
     private final VehicleRepository vehicleRepository;
     private final ApartmentMapper mapper;
+    private final ActivityLogService activityLogService;
 
     @Transactional(readOnly = true)
     public List<ApartmentSummary> findAll(ApartmentFilter filter) {
         return apartmentRepository.search(filter.floor(), filter.status(), SearchUtil.likePattern(filter.keyword()))
                 .stream().map(mapper::toSummary).toList();
+    }
+
+    /** Xuất danh sách căn hộ theo bộ lọc hiện tại ra file Excel. */
+    @Transactional(readOnly = true)
+    public byte[] exportExcel(ApartmentFilter filter) {
+        List<Apartment> list = apartmentRepository.search(
+                filter.floor(), filter.status(), SearchUtil.likePattern(filter.keyword()));
+        return ExcelExportUtil.exportApartmentReport(list);
     }
 
     @Transactional(readOnly = true)
@@ -55,7 +65,9 @@ public class ApartmentService {
         Apartment apartment = mapper.toEntity(request);
         apartment.setApartmentCode(availableCode(request.apartmentCode(), null));
         apartment.setPhoneNumber(SearchUtil.trimToNull(request.phoneNumber()));
-        return mapper.toDetail(apartmentRepository.save(apartment), List.of());
+        Apartment saved = apartmentRepository.save(apartment);
+        activityLogService.record("CREATE", "APARTMENT", "Thêm căn hộ " + saved.getApartmentCode());
+        return mapper.toDetail(saved, List.of());
     }
 
     @Transactional
@@ -65,6 +77,7 @@ public class ApartmentService {
         mapper.update(request, apartment);
         apartment.setApartmentCode(code);
         apartment.setPhoneNumber(SearchUtil.trimToNull(request.phoneNumber()));
+        activityLogService.record("UPDATE", "APARTMENT", "Cập nhật căn hộ " + code);
         return getDetail(id);
     }
 
@@ -81,6 +94,7 @@ public class ApartmentService {
             throw new ConflictException("Không thể xóa căn hộ đã đăng ký xe (kể cả xe đã xóa): " + apartment.getApartmentCode());
         }
         apartmentRepository.delete(apartment);
+        activityLogService.record("DELETE", "APARTMENT", "Xóa căn hộ " + apartment.getApartmentCode());
     }
 
     /** Chuẩn hóa mã căn hộ và kiểm tra chưa bị căn khác dùng. */

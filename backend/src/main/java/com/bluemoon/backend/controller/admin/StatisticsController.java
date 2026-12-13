@@ -18,6 +18,12 @@ public class StatisticsController {
 
     private final StatisticsService statisticsService;
 
+    /** Tổng quan KPI (căn hộ, nhân khẩu, phương tiện, thu phí) cho Dashboard. */
+    @GetMapping("/dashboard")
+    public StatisticsService.DashboardSummary dashboard() {
+        return statisticsService.getDashboard();
+    }
+
     /** Tổng thu theo đợt, tỷ lệ đóng góp, danh sách hộ chưa nộp. */
     @GetMapping("/contributions")
     public ContributionStatistics contributions(StatisticsFilter filter) {

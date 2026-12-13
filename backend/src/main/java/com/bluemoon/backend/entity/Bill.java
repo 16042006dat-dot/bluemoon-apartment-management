@@ -61,6 +61,14 @@ public class Bill extends SoftDeletable {
     @Column(length = NOTE_LENGTH)
     private String note;
 
+    /** Đường dẫn ảnh chứng từ chuyển khoản cư dân tải lên (/images/payment-proofs/...). */
+    @Column(name = "payment_proof_url", length = 255)
+    private String paymentProofUrl;
+
+    /** Thời điểm cư dân tải lên ảnh chuyển khoản gần nhất. */
+    @Column(name = "payment_proof_uploaded_at")
+    private LocalDateTime paymentProofUploadedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

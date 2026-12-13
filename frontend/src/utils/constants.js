@@ -26,6 +26,7 @@ export const VEHICLE_TYPES = {
 export const CALCULATION_METHODS = {
   PER_M2: { label: 'Theo m²', color: 'blue' },
   FIXED: { label: 'Cố định', color: 'cyan' },
+  UTILITY: { label: 'Theo từng hộ', color: 'purple' },
   VOLUNTARY: { label: 'Tự nguyện', color: 'default' },
 };
 

@@ -1,5 +1,6 @@
 package com.bluemoon.backend.service;
 
+import com.bluemoon.backend.dto.bill.BillAmountUpdateRequest;
 import com.bluemoon.backend.dto.bill.BillDetail;
 import com.bluemoon.backend.dto.bill.BillFilter;
 import com.bluemoon.backend.dto.bill.BillSummary;
@@ -11,6 +12,7 @@ import com.bluemoon.backend.entity.FeePeriod;
 import com.bluemoon.backend.entity.FeeType;
 import com.bluemoon.backend.entity.Payment;
 import com.bluemoon.backend.entity.User;
+import com.bluemoon.backend.enums.ApartmentStatus;
 import com.bluemoon.backend.enums.BillStatus;
 import com.bluemoon.backend.exception.BadRequestException;
 import com.bluemoon.backend.exception.ConflictException;
@@ -25,9 +27,11 @@ import com.bluemoon.backend.util.SearchUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +51,9 @@ public class BillService {
     private final FeeCalculator feeCalculator;
     private final SoftDeleteService softDeleteService;
     private final VehicleBillingService vehicleBillingService;
+    private final FileStorageService fileStorageService;
     private final BillMapper mapper;
+    private final ActivityLogService activityLogService;
 
     @Transactional(readOnly = true)
     public List<BillSummary> findAll(BillFilter filter) {
@@ -65,8 +71,8 @@ public class BillService {
     }
 
     /**
-     * Tạo hóa đơn cho mọi căn hộ chưa có hóa đơn trong đợt thu.
-     * Phí gửi xe: chỉ tạo cho căn hộ đang gửi loại xe đó. Trả về số hóa đơn đã tạo.
+     * Tạo hóa đơn cho mọi căn hộ đang có chủ (OCCUPIED) chưa có hóa đơn trong đợt thu.
+     * Căn hộ trống / chưa có chủ sẽ không tạo hóa đơn. Phí gửi xe chỉ tạo cho căn hộ đang gửi loại xe đó.
      */
     @Transactional
     public int generateBills(FeePeriod period) {
@@ -78,8 +84,11 @@ public class BillService {
 
         List<Bill> bills = new ArrayList<>();
         for (Apartment apartment : apartmentRepository.findAll()) {
+            boolean hasOwner = apartment.getStatus() == ApartmentStatus.OCCUPIED
+                    && apartment.getOwnerName() != null
+                    && !apartment.getOwnerName().isBlank();
             long vehicles = vehicleCounts.getOrDefault(apartment.getId(), 0L);
-            if (billed.contains(apartment.getId()) || (feeType.getVehicleType() != null && vehicles == 0)) {
+            if (!hasOwner || billed.contains(apartment.getId()) || (feeType.getVehicleType() != null && vehicles == 0)) {
                 continue;
             }
             FeeCalculator.Result result = feeCalculator.calculate(apartment, feeType, period.getUnitPrice(), vehicles);
@@ -92,10 +101,14 @@ public class BillService {
             bills.add(bill);
         }
         billRepository.saveAll(bills);
+        if (!bills.isEmpty()) {
+            activityLogService.record("GENERATE", "PAYMENT",
+                    "Tạo " + bills.size() + " hóa đơn " + feeType.getName() + " (" + period.getName() + ")");
+        }
         return bills.size();
     }
 
-    /** Ghi nhận 1 lần nộp tiền; nộp đủ thì hóa đơn chuyển sang PAID, chưa đủ thì PARTIAL. */
+    /** Ghi nhận 1 lần nộp tiền; khoản bắt buộc không được vượt quá số tiền còn thiếu. */
     @Transactional
     public BillDetail addPayment(Long billId, PaymentCreateRequest request, String collectorUsername) {
         Bill bill = billRepository.findForUpdate(billId).orElseThrow(() -> notFound(billId));
@@ -106,12 +119,60 @@ public class BillService {
             }
             if (amount.compareTo(bill.getRemaining()) > 0) {
                 throw new BadRequestException("Số tiền nộp vượt quá số còn thiếu ("
-                        + bill.getRemaining().stripTrailingZeros().toPlainString() + "đ)");
+                        + VehicleBillingService.money(bill.getRemaining()) + ")");
             }
         }
         savePayment(bill, amount, request.paymentDate() == null ? LocalDate.now() : request.paymentDate(),
                 collectorUsername, SearchUtil.trimToNull(request.note()));
         return getDetail(billId);
+    }
+
+    /** Cập nhật số tiền phải nộp cho từng hóa đơn (dùng cho thu hộ Điện/Nước/Internet hoặc điều chỉnh). */
+    @Transactional
+    public BillDetail updateAmount(Long billId, BillAmountUpdateRequest request, String actorUsername) {
+        Bill bill = billRepository.findForUpdate(billId).orElseThrow(() -> notFound(billId));
+        BigDecimal newDue = request.amountDue().setScale(2, RoundingMode.HALF_UP);
+        if (newDue.compareTo(bill.getAmountPaid()) < 0) {
+            throw new BadRequestException("Số tiền phải nộp không thể nhỏ hơn số hộ dân đã đóng ("
+                    + VehicleBillingService.money(bill.getAmountPaid()) + ")");
+        }
+        if (request.quantity() != null) {
+            bill.setQuantity(request.quantity().setScale(2, RoundingMode.HALF_UP));
+        }
+        bill.setAmountDue(newDue);
+        String note = SearchUtil.trimToNull(request.note());
+        if (note != null) {
+            bill.setNote(note);
+        }
+        bill.setStatus(statusOf(bill));
+        activityLogService.recordForUser(actorUsername, "UPDATE", "PAYMENT",
+                "Cập nhật số tiền hóa đơn căn hộ " + bill.getApartment().getApartmentCode()
+                        + " (" + bill.getFeePeriod().getName() + "): " + VehicleBillingService.money(newDue));
+        return getDetail(billId);
+    }
+
+    /** Lưu ảnh chứng từ chuyển khoản vào thư mục image/payment-proofs và cập nhật đường dẫn vào hóa đơn. */
+    @Transactional
+    public BillSummary uploadPaymentProof(Long billId, Long apartmentId, String username, MultipartFile file, String rawNote) {
+        Bill bill = billRepository.findForUpdate(billId).orElseThrow(() -> notFound(billId));
+        if (!apartmentId.equals(bill.getApartment().getId())) {
+            throw notFound(billId);
+        }
+        if (bill.getStatus() == BillStatus.PAID) {
+            throw new ConflictException("Hóa đơn này đã được xác nhận thanh toán đủ");
+        }
+        String oldProof = bill.getPaymentProofUrl();
+        String newUrl = fileStorageService.storeImage(file, FileStorageService.PAYMENT_PROOFS_FOLDER, "bill_" + billId);
+        bill.setPaymentProofUrl(newUrl);
+        bill.setPaymentProofUploadedAt(LocalDateTime.now());
+        String extraNote = SearchUtil.trimToNull(rawNote);
+        bill.addNote(extraNote != null ? "Cư dân gửi ảnh CK: " + extraNote : "Cư dân đã gửi ảnh chứng từ chuyển khoản");
+        billRepository.save(bill);
+        fileStorageService.deleteIfLocal(oldProof);
+        activityLogService.recordForUser(username, "UPLOAD_PROOF", "PAYMENT",
+                "Cư dân căn hộ " + bill.getApartment().getApartmentCode()
+                        + " gửi ảnh chuyển khoản (" + bill.getFeePeriod().getName() + ")");
+        return mapper.toSummary(bill);
     }
 
     /** Hoàn tiền: ghi thêm 1 dòng thanh toán âm, giữ nguyên các lần nộp cũ. */
@@ -172,6 +233,10 @@ public class BillService {
 
         bill.setAmountPaid(bill.getAmountPaid().add(amount));
         bill.setStatus(statusOf(bill));
+        boolean isRefund = amount.signum() < 0;
+        activityLogService.recordForUser(collectorUsername, isRefund ? "REFUND" : "PAY", "PAYMENT",
+                (isRefund ? "Hoàn tiền " : "Thu ") + amount.abs().stripTrailingZeros().toPlainString()
+                        + "đ - căn hộ " + bill.getApartment().getApartmentCode() + " (" + bill.getFeePeriod().getName() + ")");
     }
 
     /** Khoản tự nguyện: nộp bao nhiêu cũng là PAID. */

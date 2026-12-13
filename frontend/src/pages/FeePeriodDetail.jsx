@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
+  Alert,
   App,
   Button,
   Card,
@@ -8,6 +9,7 @@ import {
   Descriptions,
   Flex,
   Form,
+  Image,
   Input,
   InputNumber,
   Modal,
@@ -22,14 +24,21 @@ import {
   ArrowLeftOutlined,
   DeleteOutlined,
   DollarOutlined,
+  EditOutlined,
+  FileImageOutlined,
   HistoryOutlined,
+  MailOutlined,
   PlusOutlined,
+  PrinterOutlined,
   ReloadOutlined,
+  RollbackOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import axiosClient from '../api/axiosClient';
+import axiosClient, { resolveImageUrl } from '../api/axiosClient';
+import ReceiptModal from '../components/ReceiptModal';
 import { DELETED_COLUMNS, DeletedSwitch, RestoreButton } from '../components/DeletedView';
-import { formatDate, formatMoney, moneyInputProps } from '../utils/format';
+import { formatDate, formatDateTime, formatMoney, moneyInputProps } from '../utils/format';
+import { validateForm } from '../utils/form';
 import { BILL_STATUS, PERIOD_STATUS, renderTag, toOptions } from '../utils/constants';
 
 /** Lý do hóa đơn thay đổi: thêm / đổi / xóa xe, truy thu, hoàn tiền. */
@@ -47,6 +56,7 @@ function FeePeriodDetail() {
   const { message } = App.useApp();
   const [form] = Form.useForm();
   const [refundForm] = Form.useForm();
+  const [amountForm] = Form.useForm();
 
   const [period, setPeriod] = useState(null);
   const [bills, setBills] = useState([]);
@@ -54,10 +64,14 @@ function FeePeriodDetail() {
   const [status, setStatus] = useState(undefined);
   const [loading, setLoading] = useState(false);
   const [paying, setPaying] = useState(null); // hóa đơn đang thu tiền
+  const [editingAmount, setEditingAmount] = useState(null); // hóa đơn đang nhập/sửa số tiền thu hộ
   const [history, setHistory] = useState(null); // hóa đơn + lịch sử đang xem
+  const [proofBill, setProofBill] = useState(null); // hóa đơn đang xem ảnh chuyển khoản cư dân gửi
+  const [receiptBill, setReceiptBill] = useState(null); // hóa đơn đang in biên lai
   const [refunding, setRefunding] = useState(null); // hóa đơn đang hoàn tiền
   const [deleted, setDeleted] = useState(false); // đang xem hóa đơn đã xóa
   const [saving, setSaving] = useState(false);
+  const [notifying, setNotifying] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -87,7 +101,8 @@ function FeePeriodDetail() {
   };
 
   const handlePay = async () => {
-    const values = await form.validateFields();
+    const values = await validateForm(form, message);
+    if (!values) return;
     setSaving(true);
     try {
       const { bill } = await axiosClient.post(`/admin/bills/${paying.id}/payments`, {
@@ -96,6 +111,7 @@ function FeePeriodDetail() {
       });
       message.success(`Đã thu ${formatMoney(values.amountPaid)} của căn ${bill.apartmentCode}`);
       setPaying(null);
+      window.dispatchEvent(new Event('bluemoon:refresh-alerts'));
       load();
     } catch (err) {
       message.error(err.message);
@@ -114,13 +130,14 @@ function FeePeriodDetail() {
 
   const openRefund = (bill) => {
     refundForm.resetFields();
-    refundForm.setFieldsValue({ amount: Number(bill.amountPaid) });
+    refundForm.setFieldsValue({ amount: undefined, reason: '' });
     setHistory(null);
     setRefunding(bill);
   };
 
   const handleRefund = async () => {
-    const values = await refundForm.validateFields();
+    const values = await validateForm(refundForm, message);
+    if (!values) return;
     setSaving(true);
     try {
       await axiosClient.post(`/admin/bills/${refunding.id}/refunds`, values);
@@ -154,6 +171,44 @@ function FeePeriodDetail() {
     }
   };
 
+  const openEditAmount = (bill) => {
+    amountForm.resetFields();
+    amountForm.setFieldsValue({
+      quantity: bill.quantity != null ? Number(bill.quantity) : 1,
+      amountDue: bill.amountDue != null ? Number(bill.amountDue) : undefined,
+      note: bill.note || '',
+    });
+    setEditingAmount(bill);
+  };
+
+  const handleSaveAmount = async () => {
+    const values = await validateForm(amountForm, message);
+    if (!values) return;
+    setSaving(true);
+    try {
+      await axiosClient.put(`/admin/bills/${editingAmount.id}/amount`, values);
+      message.success(`Đã cập nhật số tiền căn ${editingAmount.apartmentCode}`);
+      setEditingAmount(null);
+      load();
+    } catch (err) {
+      message.error(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleNotifyUnpaid = async () => {
+    setNotifying(true);
+    try {
+      const res = await axiosClient.post(`/admin/fee-periods/${id}/notify`);
+      message.success(res.message || 'Đã gửi thông báo thu phí');
+    } catch (err) {
+      message.error(err.message);
+    } finally {
+      setNotifying(false);
+    }
+  };
+
   const generateMissing = async () => {
     try {
       const updated = await axiosClient.post(`/admin/fee-periods/${id}/bills`);
@@ -166,6 +221,7 @@ function FeePeriodDetail() {
   };
 
   const voluntary = period?.calculationMethod === 'VOLUNTARY';
+  const pendingProofBills = bills.filter((b) => !deleted && b.paymentProofUrl && b.status !== 'PAID');
   const search = keyword.trim().toLowerCase();
   const visibleBills = bills.filter(
     (b) =>
@@ -180,11 +236,25 @@ function FeePeriodDetail() {
       ? []
       : [
           { title: period?.vehicleType ? 'Số xe' : 'Số lượng', dataIndex: 'quantity', align: 'right' },
-          { title: 'Phải nộp', dataIndex: 'amountDue', align: 'right', render: formatMoney },
+          {
+            title: 'Phải nộp',
+            dataIndex: 'amountDue',
+            align: 'right',
+            render: (val) => (val == null ? <Tag color="purple">Chưa nhập</Tag> : formatMoney(val)),
+          },
         ]),
     { title: 'Đã nộp', dataIndex: 'amountPaid', align: 'right', render: formatMoney },
     ...(voluntary ? [] : [{ title: 'Còn thiếu', dataIndex: 'remaining', align: 'right', render: formatMoney }]),
-    { title: 'Trạng thái', dataIndex: 'status', render: renderTag(BILL_STATUS) },
+    {
+      title: 'Trạng thái',
+      dataIndex: 'status',
+      render: (val, bill) => (
+        <Space direction="vertical" size={2}>
+          {renderTag(BILL_STATUS)(val)}
+          {bill.paymentProofUrl && bill.status !== 'PAID' && <Tag color="blue">Có ảnh CK</Tag>}
+        </Space>
+      ),
+    },
     ...(period?.vehicleType || bills.some((b) => b.note) ? [NOTE_COLUMN] : []),
     ...(deleted ? DELETED_COLUMNS : []),
     {
@@ -198,9 +268,29 @@ function FeePeriodDetail() {
               Thu tiền
             </Button>
           )}
+          {!deleted && !voluntary && (
+            <Button size="small" icon={<EditOutlined />} onClick={() => openEditAmount(bill)}>
+              Nhập tiền
+            </Button>
+          )}
+          {!deleted && Number(bill.amountPaid) > 0 && (
+            <Button size="small" icon={<RollbackOutlined />} onClick={() => openRefund(bill)}>
+              Hoàn tiền
+            </Button>
+          )}
+          {bill.paymentProofUrl && (
+            <Button size="small" icon={<FileImageOutlined />} onClick={() => setProofBill(bill)}>
+              Xem ảnh CK
+            </Button>
+          )}
           <Button size="small" icon={<HistoryOutlined />} onClick={() => openHistory(bill)}>
             Lịch sử
           </Button>
+          {Number(bill.amountPaid) > 0 && (
+            <Button size="small" icon={<PrinterOutlined />} onClick={() => setReceiptBill(bill)}>
+              In biên lai
+            </Button>
+          )}
           {!deleted && Number(bill.amountPaid) === 0 && (
             <Popconfirm
               title={`Xóa hóa đơn căn ${bill.apartmentCode}?`}
@@ -230,9 +320,22 @@ function FeePeriodDetail() {
                 </Typography.Title>
                 {renderTag(PERIOD_STATUS)(period.status)}
               </Space>
-              <Button icon={<PlusOutlined />} onClick={generateMissing}>
-                Tạo hóa đơn còn thiếu
-              </Button>
+              <Space wrap>
+                <Popconfirm
+                  title="Gửi email thông báo thu phí?"
+                  description="Hệ thống sẽ gửi nhắc nộp tới các hộ chưa đóng đủ trong đợt thu này."
+                  okText="Gửi ngay"
+                  cancelText="Hủy"
+                  onConfirm={handleNotifyUnpaid}
+                >
+                  <Button icon={<MailOutlined />} loading={notifying}>
+                    Gửi thông báo nhắc nợ
+                  </Button>
+                </Popconfirm>
+                <Button icon={<PlusOutlined />} onClick={generateMissing}>
+                  Tạo hóa đơn còn thiếu
+                </Button>
+              </Space>
             </Flex>
             <Descriptions column={{ xs: 1, sm: 2, lg: 3 }} size="small">
               <Descriptions.Item label="Thời gian">
@@ -251,6 +354,16 @@ function FeePeriodDetail() {
       </Card>
 
       <Card>
+        {pendingProofBills.length > 0 && (
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 16 }}
+            title={`Có ${pendingProofBills.length} hóa đơn cư dân đã gửi chứng từ chuyển khoản chờ xác nhận: ${pendingProofBills
+              .map((b) => b.apartmentCode)
+              .join(', ')}. Bấm "Xem ảnh CK" hoặc "Thu tiền" để xác nhận.`}
+          />
+        )}
         <Flex gap="small" wrap style={{ marginBottom: 16 }}>
           <DeletedSwitch value={deleted} onChange={setDeleted} />
           <Input.Search
@@ -270,7 +383,56 @@ function FeePeriodDetail() {
           <Button icon={<ReloadOutlined />} onClick={load}>
             Tải lại
           </Button>
-        </Flex>
+          <Modal
+        title={`Ảnh chứng từ chuyển khoản — Căn ${proofBill?.apartmentCode || ''}`}
+        open={proofBill !== null}
+        onCancel={() => setProofBill(null)}
+        width={560}
+        footer={
+          <Space>
+            {proofBill && !deleted && (voluntary || proofBill.status !== 'PAID') && (
+              <Button
+                type="primary"
+                icon={<DollarOutlined />}
+                onClick={() => {
+                  const target = proofBill;
+                  setProofBill(null);
+                  openPay(target);
+                }}
+              >
+                Xác nhận thu tiền
+              </Button>
+            )}
+            <Button onClick={() => setProofBill(null)}>Đóng</Button>
+          </Space>
+        }
+      >
+        {proofBill && (
+          <Flex vertical gap={12}>
+            <Descriptions bordered size="small" column={2}>
+              <Descriptions.Item label="Căn hộ">{proofBill.apartmentCode}</Descriptions.Item>
+              <Descriptions.Item label="Chủ hộ">{proofBill.ownerName || '-'}</Descriptions.Item>
+              <Descriptions.Item label="Phải nộp">
+                {proofBill.amountDue == null ? 'Tự nguyện' : formatMoney(proofBill.amountDue)}
+              </Descriptions.Item>
+              <Descriptions.Item label="Còn thiếu">{formatMoney(proofBill.remaining)}</Descriptions.Item>
+              <Descriptions.Item label="Thời gian gửi" span={2}>
+                {proofBill.paymentProofUploadedAt ? formatDateTime(proofBill.paymentProofUploadedAt) : '-'}
+              </Descriptions.Item>
+            </Descriptions>
+            <Flex justify="center" style={{ padding: 10, background: '#fafafa', borderRadius: 10 }}>
+              <Image
+                src={resolveImageUrl(proofBill.paymentProofUrl)}
+                alt="Ảnh chứng từ chuyển khoản"
+                style={{ maxHeight: 420, objectFit: 'contain', borderRadius: 8 }}
+              />
+            </Flex>
+          </Flex>
+        )}
+      </Modal>
+
+      <ReceiptModal bill={receiptBill} onClose={() => setReceiptBill(null)} />
+    </Flex>
         <Table
           rowKey="id"
           columns={columns}
@@ -297,7 +459,23 @@ function FeePeriodDetail() {
           </Typography.Paragraph>
         )}
         <Form form={form} layout="vertical">
-          <Form.Item name="amountPaid" label="Số tiền thực nộp (₫)" rules={[{ required: true, message: 'Nhập số tiền' }]}>
+          <Form.Item
+            name="amountPaid"
+            label="Số tiền thực nộp (₫)"
+            rules={[
+              { required: true, message: 'Nhập số tiền' },
+              {
+                validator: (_, value) => {
+                  if (value != null && paying && !voluntary && Number(value) > Number(paying.remaining)) {
+                    return Promise.reject(
+                      new Error(`Số tiền nộp không được vượt quá số còn thiếu (${formatMoney(paying.remaining)})`)
+                    );
+                  }
+                  return Promise.resolve();
+                },
+              },
+            ]}
+          >
             <InputNumber
               min={1}
               max={voluntary || !paying ? undefined : Number(paying.remaining)}
@@ -329,10 +507,33 @@ function FeePeriodDetail() {
         forceRender
       >
         <Typography.Paragraph type="secondary">
-          Dùng khi thu nhầm. Các lần nộp cũ vẫn được giữ, hệ thống ghi thêm 1 dòng hoàn tiền.
+          {refunding ? (
+            <>
+              Đã nộp <b>{formatMoney(refunding.amountPaid)}</b>. Nhập số tiền muốn hoàn (tối đa{' '}
+              {formatMoney(refunding.amountPaid)}). Các lần nộp cũ vẫn được giữ.
+            </>
+          ) : (
+            'Dùng khi thu nhầm. Các lần nộp cũ vẫn được giữ, hệ thống ghi thêm 1 dòng hoàn tiền.'
+          )}
         </Typography.Paragraph>
         <Form form={refundForm} layout="vertical">
-          <Form.Item name="amount" label="Số tiền hoàn (₫)" rules={[{ required: true, message: 'Nhập số tiền' }]}>
+          <Form.Item
+            name="amount"
+            label="Số tiền hoàn (₫)"
+            rules={[
+              { required: true, message: 'Nhập số tiền' },
+              {
+                validator: (_, value) => {
+                  if (value != null && refunding && Number(value) > Number(refunding.amountPaid)) {
+                    return Promise.reject(
+                      new Error(`Số tiền hoàn không được vượt quá số đã nộp (${formatMoney(refunding.amountPaid)})`)
+                    );
+                  }
+                  return Promise.resolve();
+                },
+              },
+            ]}
+          >
             <InputNumber min={1} max={refunding ? Number(refunding.amountPaid) : undefined} {...moneyInputProps} />
           </Form.Item>
           <Form.Item
@@ -380,6 +581,86 @@ function FeePeriodDetail() {
           ]}
         />
       </Modal>
+
+      <Modal
+        title={`Cập nhật số tiền hóa đơn căn ${editingAmount?.apartmentCode || ''}`}
+        open={editingAmount !== null}
+        onOk={handleSaveAmount}
+        onCancel={() => setEditingAmount(null)}
+        confirmLoading={saving}
+        okText="Lưu số tiền"
+        cancelText="Hủy"
+        forceRender
+      >
+        <Typography.Paragraph type="secondary">
+          Dùng để nhập số tiền thu hộ (Điện, Nước, Internet) theo thông báo từng căn hộ hoặc điều chỉnh hóa đơn.
+        </Typography.Paragraph>
+        <Form form={amountForm} layout="vertical">
+          <Form.Item name="quantity" label="Số lượng (kWh / m³ / tháng)">
+            <InputNumber min={0} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item
+            name="amountDue"
+            label="Số tiền phải nộp (₫)"
+            rules={[{ required: true, message: 'Nhập số tiền phải nộp' }]}
+          >
+            <InputNumber min={editingAmount ? Number(editingAmount.amountPaid) : 0} {...moneyInputProps} />
+          </Form.Item>
+          <Form.Item name="note" label="Ghi chú (chỉ số cũ/mới, mã công tơ...)">
+            <Input.TextArea rows={2} maxLength={500} placeholder="VD: Tiền điện tháng 12 (185 kWh)" />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title={`Ảnh chứng từ chuyển khoản — Căn ${proofBill?.apartmentCode || ''}`}
+        open={proofBill !== null}
+        onCancel={() => setProofBill(null)}
+        width={560}
+        footer={
+          <Space>
+            {proofBill && !deleted && (voluntary || proofBill.status !== 'PAID') && (
+              <Button
+                type="primary"
+                icon={<DollarOutlined />}
+                onClick={() => {
+                  const target = proofBill;
+                  setProofBill(null);
+                  openPay(target);
+                }}
+              >
+                Xác nhận thu tiền
+              </Button>
+            )}
+            <Button onClick={() => setProofBill(null)}>Đóng</Button>
+          </Space>
+        }
+      >
+        {proofBill && (
+          <Flex vertical gap={12}>
+            <Descriptions bordered size="small" column={2}>
+              <Descriptions.Item label="Căn hộ">{proofBill.apartmentCode}</Descriptions.Item>
+              <Descriptions.Item label="Chủ hộ">{proofBill.ownerName || '-'}</Descriptions.Item>
+              <Descriptions.Item label="Phải nộp">
+                {proofBill.amountDue == null ? 'Tự nguyện' : formatMoney(proofBill.amountDue)}
+              </Descriptions.Item>
+              <Descriptions.Item label="Còn thiếu">{formatMoney(proofBill.remaining)}</Descriptions.Item>
+              <Descriptions.Item label="Thời gian gửi" span={2}>
+                {proofBill.paymentProofUploadedAt ? formatDateTime(proofBill.paymentProofUploadedAt) : '-'}
+              </Descriptions.Item>
+            </Descriptions>
+            <Flex justify="center" style={{ padding: 10, background: '#fafafa', borderRadius: 10 }}>
+              <Image
+                src={resolveImageUrl(proofBill.paymentProofUrl)}
+                alt="Ảnh chứng từ chuyển khoản"
+                style={{ maxHeight: 420, objectFit: 'contain', borderRadius: 8 }}
+              />
+            </Flex>
+          </Flex>
+        )}
+      </Modal>
+
+      <ReceiptModal bill={receiptBill} onClose={() => setReceiptBill(null)} />
     </Flex>
   );
 }

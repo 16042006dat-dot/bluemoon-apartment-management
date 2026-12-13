@@ -7,17 +7,23 @@ import com.bluemoon.backend.dto.resident.ResidentSummary;
 import com.bluemoon.backend.dto.resident.ResidentUpdateRequest;
 import com.bluemoon.backend.entity.Apartment;
 import com.bluemoon.backend.entity.Resident;
+import com.bluemoon.backend.entity.User;
 import com.bluemoon.backend.enums.ApartmentStatus;
 import com.bluemoon.backend.enums.ResidentStatus;
+import com.bluemoon.backend.exception.BadRequestException;
 import com.bluemoon.backend.exception.ConflictException;
 import com.bluemoon.backend.exception.NotFoundException;
 import com.bluemoon.backend.mapper.ResidentMapper;
 import com.bluemoon.backend.repository.ResidentRepository;
+import com.bluemoon.backend.repository.UserRepository;
+import com.bluemoon.backend.util.ExcelExportUtil;
 import com.bluemoon.backend.util.SearchUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Quản lý nhân khẩu (chủ hộ, thành viên, tạm trú, tạm vắng).
@@ -28,13 +34,43 @@ import java.util.List;
 public class ResidentService {
 
     private final ResidentRepository residentRepository;
+    private final UserRepository userRepository;
     private final ApartmentService apartmentService;
     private final ResidentMapper mapper;
+    private final ActivityLogService activityLogService;
 
     @Transactional(readOnly = true)
     public List<ResidentSummary> findAll(ResidentFilter filter) {
-        return residentRepository.search(filter.apartmentId(), filter.status(), SearchUtil.likePattern(filter.keyword()))
-                .stream().map(mapper::toSummary).toList();
+        List<Resident> residents = residentRepository.search(
+                filter.apartmentId(), filter.status(), SearchUtil.likePattern(filter.keyword()));
+        Map<Long, List<User>> usersWithAvatarByApt = userRepository.findWithApartmentAndAvatar().stream()
+                .collect(Collectors.groupingBy(u -> u.getApartment().getId()));
+        return residents.stream()
+                .map(r -> withAvatar(mapper.toSummary(r), resolveAvatar(r, usersWithAvatarByApt)))
+                .toList();
+    }
+
+    private static String resolveAvatar(Resident r, Map<Long, List<User>> usersByApt) {
+        if (r.getApartment() == null) {
+            return null;
+        }
+        List<User> aptUsers = usersByApt.get(r.getApartment().getId());
+        if (aptUsers == null || aptUsers.isEmpty()) {
+            return null;
+        }
+        return aptUsers.stream()
+                .filter(u -> u.getFullName() != null && u.getFullName().equalsIgnoreCase(r.getFullName()))
+                .map(User::getAvatarUrl)
+                .findFirst()
+                .orElseGet(() -> r.isHeadOfHousehold() ? aptUsers.get(0).getAvatarUrl() : null);
+    }
+
+    private static ResidentSummary withAvatar(ResidentSummary s, String avatarUrl) {
+        return new ResidentSummary(
+                s.id(), s.apartmentId(), s.apartmentCode(), s.fullName(), s.gender(),
+                s.dob(), s.idCard(), s.relation(), s.status(),
+                s.tempStartDate(), s.tempEndDate(), s.tempNote(), avatarUrl
+        );
     }
 
     @Transactional(readOnly = true)
@@ -45,8 +81,12 @@ public class ResidentService {
     @Transactional
     public ResidentDetail create(ResidentCreateRequest request) {
         Resident resident = mapper.toEntity(request, apartmentService.findEntity(request.apartmentId()));
+        normalizeTemporaryStay(resident);
+        ensureUniqueIdCard(resident.getIdCard(), null);
         residentRepository.save(resident);
         syncApartment(resident.getApartment());
+        activityLogService.record("CREATE", "RESIDENT",
+                "Thêm nhân khẩu " + resident.getFullName() + " vào căn hộ " + resident.getApartment().getApartmentCode());
         return mapper.toDetail(resident);
     }
 
@@ -54,7 +94,12 @@ public class ResidentService {
     public ResidentDetail update(Long id, ResidentUpdateRequest request) {
         Resident resident = findEntity(id);
         mapper.update(request, resident);
+        normalizeTemporaryStay(resident);
+        ensureUniqueIdCard(resident.getIdCard(), id);
         syncApartment(resident.getApartment());
+        activityLogService.record("UPDATE", "RESIDENT",
+                "Cập nhật nhân khẩu " + resident.getFullName() + " (" + resident.getStatus().getLabel()
+                        + ") - căn hộ " + resident.getApartment().getApartmentCode());
         return mapper.toDetail(resident);
     }
 
@@ -64,6 +109,45 @@ public class ResidentService {
         Apartment apartment = resident.getApartment();
         residentRepository.delete(resident);
         syncApartment(apartment);
+        activityLogService.record("DELETE", "RESIDENT",
+                "Xóa nhân khẩu " + resident.getFullName() + " khỏi căn hộ " + apartment.getApartmentCode());
+    }
+
+    /** Xuất báo cáo danh sách nhân khẩu / tạm trú / tạm vắng ra Excel (US04). */
+    @Transactional(readOnly = true)
+    public StatisticsService.ExcelFile exportExcel(Long apartmentId, ResidentStatus status) {
+        List<Resident> residents = residentRepository.search(apartmentId, status, null);
+        String scope = status != null ? "Tình trạng: " + status.getLabel() : "Phạm vi: toàn bộ nhân khẩu";
+        if (apartmentId != null) {
+            scope += " - Căn hộ " + apartmentService.findEntity(apartmentId).getApartmentCode();
+        }
+        String fileName = status != null
+                ? "bao-cao-nhan-khau-" + status.name().toLowerCase() + ".xlsx"
+                : "bao-cao-nhan-khau.xlsx";
+        return new StatisticsService.ExcelFile(fileName, ExcelExportUtil.exportResidentReport(scope, residents));
+    }
+
+    private void ensureUniqueIdCard(String idCard, Long currentId) {
+        if (idCard == null || idCard.isBlank()) {
+            return;
+        }
+        boolean duplicate = currentId == null
+                ? residentRepository.existsByIdCard(idCard)
+                : residentRepository.existsByIdCardAndIdNot(idCard, currentId);
+        if (duplicate) {
+            throw new ConflictException("Số CCCD/CMND đã tồn tại trong hệ thống: " + idCard);
+        }
+    }
+
+    private static void normalizeTemporaryStay(Resident resident) {
+        if (resident.getStatus() == ResidentStatus.RESIDENT) {
+            resident.setTempStartDate(null);
+            resident.setTempEndDate(null);
+            resident.setTempNote(null);
+        } else if (resident.getTempStartDate() != null && resident.getTempEndDate() != null
+                && resident.getTempEndDate().isBefore(resident.getTempStartDate())) {
+            throw new BadRequestException("Ngày kết thúc tạm trú/tạm vắng phải sau hoặc bằng ngày bắt đầu");
+        }
     }
 
     /**

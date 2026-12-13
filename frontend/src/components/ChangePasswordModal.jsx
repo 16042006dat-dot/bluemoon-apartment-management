@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { App, Form, Input, Modal } from 'antd';
 import axiosClient from '../api/axiosClient';
 import { PASSWORD_RULES, confirmPasswordRules } from '../utils/constants';
+import { validateForm } from '../utils/form';
 
 /** Tự đổi mật khẩu của tài khoản đang đăng nhập. */
 function ChangePasswordModal({ open, onClose }) {
@@ -15,7 +16,9 @@ function ChangePasswordModal({ open, onClose }) {
   };
 
   const handleSave = async () => {
-    const { currentPassword, newPassword } = await form.validateFields();
+    const values = await validateForm(form, message);
+    if (!values) return;
+    const { currentPassword, newPassword } = values;
     const confirmed = await modal.confirm({
       title: 'Bạn chắc chắn muốn đổi mật khẩu?',
       content: 'Lần đăng nhập sau phải dùng mật khẩu mới.',

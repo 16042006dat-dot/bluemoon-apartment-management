@@ -6,13 +6,17 @@ import com.bluemoon.backend.entity.Bill;
 import com.bluemoon.backend.entity.FeePeriod;
 import com.bluemoon.backend.entity.FeeType;
 import com.bluemoon.backend.entity.Payment;
+import com.bluemoon.backend.enums.ApartmentStatus;
 import com.bluemoon.backend.enums.BillStatus;
+import com.bluemoon.backend.enums.ResidentStatus;
 import com.bluemoon.backend.exception.NotFoundException;
 import com.bluemoon.backend.repository.ApartmentRepository;
 import com.bluemoon.backend.repository.BillRepository;
 import com.bluemoon.backend.repository.FeePeriodRepository;
 import com.bluemoon.backend.repository.FeeTypeRepository;
 import com.bluemoon.backend.repository.PaymentRepository;
+import com.bluemoon.backend.repository.ResidentRepository;
+import com.bluemoon.backend.repository.VehicleRepository;
 import com.bluemoon.backend.util.ExcelExportUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -36,10 +40,44 @@ public class StatisticsService {
     private final ApartmentRepository apartmentRepository;
     private final FeePeriodRepository feePeriodRepository;
     private final FeeTypeRepository feeTypeRepository;
+    private final ResidentRepository residentRepository;
+    private final VehicleRepository vehicleRepository;
 
     /** File Excel đã tạo: tên file gợi ý + nội dung. */
     public record ExcelFile(String fileName, byte[] content) {}
 
+    /** Số liệu tổng quan cho Dashboard Admin. */
+    public record DashboardSummary(
+            long totalApartments,
+            long occupiedApartments,
+            long emptyApartments,
+            long totalResidents,
+            long permanentResidents,
+            long tempResidents,
+            long tempAwayResidents,
+            long activeVehicles,
+            ContributionStatistics contributionSummary
+    ) {}
+
+    @Transactional(readOnly = true)
+    public DashboardSummary getDashboard() {
+        long totalApartments = apartmentRepository.count();
+        long occupied = apartmentRepository.countByStatus(ApartmentStatus.OCCUPIED);
+        long permanent = residentRepository.countByStatus(ResidentStatus.RESIDENT);
+        long tempRes = residentRepository.countByStatus(ResidentStatus.TEMP_RESIDENT);
+        long tempAway = residentRepository.countByStatus(ResidentStatus.TEMP_AWAY);
+        return new DashboardSummary(
+                totalApartments,
+                occupied,
+                Math.max(0, totalApartments - occupied),
+                permanent + tempRes + tempAway,
+                permanent,
+                tempRes,
+                tempAway,
+                vehicleRepository.countByActiveTrueAndDeletedAtIsNull(),
+                getContributions(new StatisticsFilter(null, null, null))
+        );
+    }
     @Transactional(readOnly = true)
     public ContributionStatistics getContributions(StatisticsFilter filter) {
         return summarize(findBills(filter), apartmentRepository.count());

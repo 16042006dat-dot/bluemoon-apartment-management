@@ -5,6 +5,7 @@ import axiosClient from '../api/axiosClient';
 import UserPasswordModal from '../components/UserPasswordModal';
 import { useAuth } from '../context/AuthContext';
 import { PASSWORD_RULES, ROLES, renderTag, toOptions } from '../utils/constants';
+import { validateForm } from '../utils/form';
 
 /** [ADMIN] Tài khoản: tạo, sửa, duyệt cư dân mới đăng ký, khóa / mở khóa. Cư dân tự lấy lại mật khẩu qua email. */
 function Users() {
@@ -56,7 +57,8 @@ function Users() {
   };
 
   const handleSave = async () => {
-    const values = await form.validateFields();
+    const values = await validateForm(form, message);
+    if (!values) return;
     setSaving(true);
     try {
       if (isNew) {

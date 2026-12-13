@@ -1,9 +1,11 @@
 package com.bluemoon.backend.controller;
 
+import com.bluemoon.backend.dto.auth.ChangeEmailRequest;
 import com.bluemoon.backend.dto.auth.ChangePasswordRequest;
 import com.bluemoon.backend.dto.auth.ForgotPasswordResetRequest;
 import com.bluemoon.backend.dto.auth.LoginRequest;
 import com.bluemoon.backend.dto.auth.LoginResponse;
+import com.bluemoon.backend.dto.auth.ProfileUpdateRequest;
 import com.bluemoon.backend.dto.auth.RegisterRequest;
 import com.bluemoon.backend.dto.auth.SendOtpRequest;
 import com.bluemoon.backend.dto.user.UserSummary;
@@ -12,7 +14,9 @@ import com.bluemoon.backend.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.security.core.Authentication;
 import java.util.Map;
 
@@ -48,6 +52,39 @@ public class AuthController {
     @GetMapping("/me")
     public UserSummary me(Authentication authentication) {
         return authService.getProfile(authentication.getName());
+    }
+
+    /** Tự cập nhật họ tên, CCCD và giới tính của tài khoản đang đăng nhập. */
+    @PutMapping("/me")
+    public UserSummary updateProfile(@Valid @RequestBody ProfileUpdateRequest request, Authentication authentication) {
+        return userService.updateOwnProfile(authentication.getName(), request);
+    }
+
+    /** Tải ảnh đại diện mới lưu vào thư mục image/avatars. */
+    @PostMapping(value = "/me/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public UserSummary uploadAvatar(@RequestParam("file") MultipartFile file, Authentication authentication) {
+        return userService.uploadOwnAvatar(authentication.getName(), file);
+    }
+
+    /** Xóa ảnh đại diện hiện tại. */
+    @DeleteMapping("/me/avatar")
+    public UserSummary deleteAvatar(Authentication authentication) {
+        return userService.deleteOwnAvatar(authentication.getName());
+    }
+
+    /** Đổi email bước 1: gửi mã OTP 6 số tới địa chỉ email mới. */
+    @PostMapping("/me/email/send-otp")
+    public Map<String, String> sendChangeEmailOtp(@Valid @RequestBody SendOtpRequest request,
+                                                  Authentication authentication) {
+        userService.sendChangeEmailOtp(authentication.getName(), request.email());
+        return Map.of("message", "Đã gửi mã OTP tới email mới, vui lòng kiểm tra hộp thư (hoặc log dev)");
+    }
+
+    /** Đổi email bước 2: xác thực mã OTP và lưu email mới. */
+    @PutMapping("/me/email")
+    public UserSummary confirmChangeEmail(@Valid @RequestBody ChangeEmailRequest request,
+                                          Authentication authentication) {
+        return userService.confirmChangeEmail(authentication.getName(), request.email(), request.otp());
     }
 
     /** Tự đổi mật khẩu, dùng cho mọi vai trò. */

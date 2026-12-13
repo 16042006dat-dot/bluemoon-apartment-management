@@ -11,8 +11,18 @@ export const UNAUTHORIZED_EVENT = 'bluemoon:unauthorized';
  * Axios dùng chung để gọi Backend Spring Boot (port 8080).
  * Có thể đổi địa chỉ bằng biến môi trường REACT_APP_API_URL trong file frontend/.env
  */
+export const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:8080/api';
+export const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
+
+/** Ghép đường dẫn ảnh tương đối (/images/...) với địa chỉ Backend để hiển thị trên trình duyệt. */
+export const resolveImageUrl = (path) => {
+  if (!path) return undefined;
+  if (/^(https?:|data:|blob:)/i.test(path)) return path;
+  return `${API_ORIGIN}${path.startsWith('/') ? '' : '/'}${path}`;
+};
+
 const axiosClient = axios.create({
-  baseURL: process.env.REACT_APP_API_URL || 'http://localhost:8080/api',
+  baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -24,6 +34,9 @@ axiosClient.interceptors.request.use((config) => {
   const token = localStorage.getItem(TOKEN_KEY);
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+  if (config.data instanceof FormData) {
+    delete config.headers['Content-Type'];
   }
   return config;
 });

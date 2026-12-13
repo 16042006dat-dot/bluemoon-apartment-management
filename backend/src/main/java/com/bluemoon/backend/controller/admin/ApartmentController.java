@@ -8,7 +8,11 @@ import com.bluemoon.backend.dto.apartment.ApartmentUpdateRequest;
 import com.bluemoon.backend.service.ApartmentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
@@ -24,6 +28,17 @@ public class ApartmentController {
     @GetMapping
     public List<ApartmentSummary> getAll(ApartmentFilter filter) {
         return service.findAll(filter);
+    }
+
+    /** Xuất danh sách căn hộ ra file Excel (.xlsx). */
+    @GetMapping("/export")
+    public ResponseEntity<byte[]> export(ApartmentFilter filter) {
+        byte[] bytes = service.exportExcel(filter);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.parseMediaType(
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+        headers.setContentDisposition(ContentDisposition.attachment().filename("danh-sach-can-ho.xlsx").build());
+        return new ResponseEntity<>(bytes, headers, HttpStatus.OK);
     }
 
     @GetMapping("/{id}")

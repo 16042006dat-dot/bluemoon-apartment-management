@@ -42,6 +42,10 @@ public class Resident {
     @Column(name = "full_name", nullable = false, length = 100)
     private String fullName;
 
+    /** Giới tính: Nam / Nữ / Khác. */
+    @Column(length = 10)
+    private String gender;
+
     /** Ngày sinh. */
     @Column(name = "dob")
     private LocalDate dob;
@@ -59,6 +63,18 @@ public class Resident {
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 20)
     private ResidentStatus status = ResidentStatus.RESIDENT;
+
+    /** Ngày bắt đầu tạm trú / tạm vắng (US03). */
+    @Column(name = "temp_start_date")
+    private LocalDate tempStartDate;
+
+    /** Ngày kết thúc tạm trú / tạm vắng (US03). */
+    @Column(name = "temp_end_date")
+    private LocalDate tempEndDate;
+
+    /** Ghi chú / lý do / nơi đến tạm trú, tạm vắng. */
+    @Column(name = "temp_note", length = 255)
+    private String tempNote;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

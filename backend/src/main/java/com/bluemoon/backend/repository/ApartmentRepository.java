@@ -14,6 +14,8 @@ public interface ApartmentRepository extends JpaRepository<Apartment, Long> {
 
     boolean existsByApartmentCode(String apartmentCode);
 
+    long countByStatus(ApartmentStatus status);
+
     @Query("SELECT a FROM Apartment a WHERE (:floor IS NULL OR a.floor = :floor) "
             + "AND (:status IS NULL OR a.status = :status) "
             + "AND (:keyword IS NULL OR LOWER(a.apartmentCode) LIKE :keyword OR LOWER(a.ownerName) LIKE :keyword) "

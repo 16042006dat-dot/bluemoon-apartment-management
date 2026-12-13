@@ -1,17 +1,21 @@
 package com.bluemoon.backend.service;
 
 import com.bluemoon.backend.dto.apartment.ApartmentDetail;
+import com.bluemoon.backend.dto.auth.ProfileUpdateRequest;
+import com.bluemoon.backend.dto.bill.BillDetail;
 import com.bluemoon.backend.dto.bill.BillFilter;
 import com.bluemoon.backend.dto.bill.BillSummary;
 import com.bluemoon.backend.dto.user.*;
 import com.bluemoon.backend.dto.vehicle.VehicleFilter;
 import com.bluemoon.backend.dto.vehicle.VehicleSummary;
+import com.bluemoon.backend.entity.Resident;
 import com.bluemoon.backend.entity.User;
 import com.bluemoon.backend.enums.Role;
 import com.bluemoon.backend.exception.BadRequestException;
 import com.bluemoon.backend.exception.ConflictException;
 import com.bluemoon.backend.exception.NotFoundException;
 import com.bluemoon.backend.mapper.UserMapper;
+import com.bluemoon.backend.repository.ResidentRepository;
 import com.bluemoon.backend.repository.UserRepository;
 import com.bluemoon.backend.util.SearchUtil;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +23,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 import java.util.Locale;
 
@@ -29,11 +34,15 @@ import java.util.Locale;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final ResidentRepository residentRepository;
     private final ApartmentService apartmentService;
     private final BillService billService;
     private final VehicleService vehicleService;
     private final PasswordEncoder passwordEncoder;
+    private final OtpService otpService;
+    private final FileStorageService fileStorageService;
     private final UserMapper mapper;
+    private final ActivityLogService activityLogService;
 
     // ----------------------------- Cho ADMIN -----------------------------
 
@@ -60,7 +69,9 @@ public class UserService {
         user.setEnabled(true);
         applyProfile(user, request.fullName(), request.email(), request.apartmentId());
         user.setPassword(passwordEncoder.encode(request.password()));
-        return mapper.toDetail(userRepository.save(user));
+        User saved = userRepository.save(user);
+        activityLogService.record("CREATE", "USER", "Tạo tài khoản " + saved.getUsername() + " (" + saved.getRole() + ")");
+        return mapper.toDetail(saved);
     }
 
     @Transactional
@@ -78,6 +89,8 @@ public class UserService {
             throw new BadRequestException("Không thể tự khóa tài khoản đang đăng nhập");
         }
         user.setEnabled(enabled);
+        activityLogService.recordForUser(currentUsername, "UPDATE", "USER",
+                (enabled ? "Mở khóa / duyệt" : "Khóa") + " tài khoản " + user.getUsername());
         return mapper.toSummary(user);
     }
 
@@ -105,6 +118,141 @@ public class UserService {
             throw new BadRequestException("Mật khẩu mới phải khác mật khẩu hiện tại");
         }
         user.setPassword(passwordEncoder.encode(newPassword));
+        activityLogService.recordForUser(username, "CHANGE_PASSWORD", "AUTH", "Đổi mật khẩu tài khoản");
+    }
+
+    /** Tự cập nhật họ tên, CCCD và giới tính; với cư dân tự đồng bộ CCCD & giới tính sang bảng nhân khẩu. */
+    @Transactional
+    public UserSummary updateOwnProfile(String username, ProfileUpdateRequest request) {
+        User user = findByUsername(username);
+        String newIdCard = SearchUtil.trimToNull(request.idCard());
+        String newGender = SearchUtil.trimToNull(request.gender());
+
+        if (user.getRole() == Role.USER) {
+            Resident matched = findMatchingResident(user);
+            if (matched != null) {
+                if (newIdCard != null && residentRepository.existsByIdCardAndIdNot(newIdCard, matched.getId())) {
+                    throw new ConflictException("Số CCCD/CMND đã tồn tại trong hệ thống: " + newIdCard);
+                }
+                matched.setIdCard(newIdCard);
+                matched.setGender(newGender);
+                residentRepository.save(matched);
+            }
+        }
+
+        user.setFullName(SearchUtil.trimToNull(request.fullName()));
+        user.setIdCard(newIdCard);
+        user.setGender(newGender);
+        userRepository.save(user);
+        activityLogService.recordForUser(username, "UPDATE", "USER", "Cập nhật thông tin cá nhân");
+        return toProfileSummary(user);
+    }
+
+    /** Tải ảnh đại diện mới lên thư mục image/avatars và lưu đường dẫn vào DB. */
+    @Transactional
+    public UserSummary uploadOwnAvatar(String username, MultipartFile file) {
+        User user = findByUsername(username);
+        String oldAvatar = user.getAvatarUrl();
+        String newUrl = fileStorageService.storeImage(file, FileStorageService.AVATARS_FOLDER, "user_" + user.getId());
+        user.setAvatarUrl(newUrl);
+        userRepository.save(user);
+        fileStorageService.deleteIfLocal(oldAvatar);
+        activityLogService.recordForUser(username, "UPDATE", "USER", "Cập nhật ảnh đại diện");
+        return toProfileSummary(user);
+    }
+
+    /** Xóa ảnh đại diện hiện tại khỏi thư mục image/avatars và DB. */
+    @Transactional
+    public UserSummary deleteOwnAvatar(String username) {
+        User user = findByUsername(username);
+        String oldAvatar = user.getAvatarUrl();
+        user.setAvatarUrl(null);
+        userRepository.save(user);
+        fileStorageService.deleteIfLocal(oldAvatar);
+        activityLogService.recordForUser(username, "UPDATE", "USER", "Xóa ảnh đại diện");
+        return toProfileSummary(user);
+    }
+
+    /** Bước 1 đổi email: kiểm tra email mới hợp lệ, chưa trùng và gửi mã OTP tới email mới. */
+    @Transactional(readOnly = true)
+    public void sendChangeEmailOtp(String username, String rawEmail) {
+        User user = findByUsername(username);
+        String email = normalizeEmail(rawEmail);
+        if (email.equalsIgnoreCase(user.getEmail())) {
+            throw new BadRequestException("Email mới trùng với email hiện tại");
+        }
+        if (userRepository.existsByEmail(email)) {
+            throw new ConflictException("Email đã được tài khoản khác sử dụng: " + email);
+        }
+        otpService.sendOtp(email);
+    }
+
+    /** Bước 2 đổi email: xác thực mã OTP đã gửi tới email mới rồi lưu thay đổi. */
+    @Transactional
+    public UserSummary confirmChangeEmail(String username, String rawEmail, String otp) {
+        User user = findByUsername(username);
+        String email = normalizeEmail(rawEmail);
+        if (email.equalsIgnoreCase(user.getEmail())) {
+            throw new BadRequestException("Email mới trùng với email hiện tại");
+        }
+        if (userRepository.existsByEmail(email)) {
+            throw new ConflictException("Email đã được tài khoản khác sử dụng: " + email);
+        }
+        otpService.verifyOtp(email, otp);
+        user.setEmail(email);
+        userRepository.save(user);
+        activityLogService.recordForUser(username, "UPDATE", "USER", "Đổi email cá nhân sang " + email);
+        return toProfileSummary(user);
+    }
+
+    /**
+     * Trả thông tin tài khoản kèm CCCD và giới tính đồng bộ với hồ sơ nhân khẩu (với cư dân).
+     */
+    @Transactional(readOnly = true)
+    public UserSummary toProfileSummary(User user) {
+        UserSummary base = mapper.toSummary(user);
+        Resident matched = findMatchingResident(user);
+        if (matched == null) {
+            return base;
+        }
+        return new UserSummary(
+                base.id(),
+                base.username(),
+                base.fullName(),
+                base.email(),
+                matched.getIdCard() != null ? matched.getIdCard() : base.idCard(),
+                matched.getGender() != null ? matched.getGender() : base.gender(),
+                base.avatarUrl(),
+                base.role(),
+                base.apartmentId(),
+                base.apartmentCode(),
+                base.enabled()
+        );
+    }
+
+    private Resident findMatchingResident(User user) {
+        if (user.getRole() != Role.USER || user.getApartment() == null) {
+            return null;
+        }
+        List<Resident> members = residentRepository.findByApartmentIdOrderByIdAsc(user.getApartment().getId());
+        if (members.isEmpty()) {
+            return null;
+        }
+        return members.stream()
+                .filter(r -> user.getFullName() != null && user.getFullName().equalsIgnoreCase(r.getFullName()))
+                .findFirst()
+                .orElseGet(() -> members.stream()
+                        .filter(Resident::isHeadOfHousehold)
+                        .findFirst()
+                        .orElse(members.get(0)));
+    }
+
+    private static String normalizeEmail(String rawEmail) {
+        String email = SearchUtil.trimToNull(rawEmail);
+        if (email == null) {
+            throw new BadRequestException("Vui lòng nhập email mới");
+        }
+        return email.toLowerCase(Locale.ROOT);
     }
 
     // ----------------------------- Cho USER (cư dân) -----------------------------
@@ -117,6 +265,22 @@ public class UserService {
     @Transactional(readOnly = true)
     public List<BillSummary> getMyBills(String username) {
         return billService.findAll(new BillFilter(null, myApartmentId(username), null, false));
+    }
+
+    /** Chi tiết lịch sử nộp tiền của 1 hóa đơn thuộc đúng căn hộ của cư dân đang đăng nhập. */
+    @Transactional(readOnly = true)
+    public BillDetail getMyBillDetail(String username, Long billId) {
+        Long aptId = myApartmentId(username);
+        BillDetail detail = billService.getDetail(billId);
+        if (!aptId.equals(detail.bill().apartmentId()) || detail.bill().deletedAt() != null) {
+            throw new NotFoundException("Không tìm thấy hóa đơn id=" + billId);
+        }
+        return detail;
+    }
+
+    /** Cư dân tải ảnh chứng từ đã chuyển khoản lên thư mục image/payment-proofs. */
+    public BillSummary uploadMyBillProof(String username, Long billId, MultipartFile file, String note) {
+        return billService.uploadPaymentProof(billId, myApartmentId(username), username, file, note);
     }
 
     @Transactional(readOnly = true)

@@ -16,10 +16,17 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import {
+  DeleteOutlined,
+  EditOutlined,
+  FileExcelOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+} from '@ant-design/icons';
 import axiosClient from '../api/axiosClient';
 import { DELETED_COLUMNS, DeletedSwitch, RestoreButton } from '../components/DeletedView';
 import { formatMoney } from '../utils/format';
+import { validateForm } from '../utils/form';
 import { VEHICLE_TYPES, renderTag, toOptions } from '../utils/constants';
 
 /** [ADMIN] Quản lý xe gửi của các căn hộ. Tiền gửi xe = số xe đang gửi × đơn giá loại phí tương ứng. */
@@ -82,7 +89,8 @@ function Vehicles() {
   };
 
   const handleSave = async () => {
-    const values = await form.validateFields();
+    const values = await validateForm(form, message);
+    if (!values) return;
     setSubmitting(true);
     try {
       if (editing?.id) {
@@ -178,6 +186,29 @@ function Vehicles() {
             onChange={setApartmentId}
             style={{ width: 240 }}
           />
+          {!deleted && (
+            <Button
+              icon={<FileExcelOutlined />}
+              onClick={async () => {
+                try {
+                  const blob = await axiosClient.get('/admin/vehicles/export', {
+                    params: apartmentId ? { apartmentId } : undefined,
+                    responseType: 'blob',
+                  });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = 'danh-sach-phuong-tien.xlsx';
+                  a.click();
+                  URL.revokeObjectURL(url);
+                } catch (err) {
+                  message.error(err.message);
+                }
+              }}
+            >
+              Xuất Excel
+            </Button>
+          )}
           <Button icon={<ReloadOutlined />} onClick={load}>
             Tải lại
           </Button>
