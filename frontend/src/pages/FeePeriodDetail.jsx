@@ -30,6 +30,7 @@ import {
   PlusOutlined,
   PrinterOutlined,
   ReloadOutlined,
+  RollbackOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import axiosClient, { resolveImageUrl } from '../api/axiosClient';
@@ -127,7 +128,7 @@ function FeePeriodDetail() {
 
   const openRefund = (bill) => {
     refundForm.resetFields();
-    refundForm.setFieldsValue({ amount: Number(bill.amountPaid) });
+    refundForm.setFieldsValue({ amount: undefined, reason: '' });
     setHistory(null);
     setRefunding(bill);
   };
@@ -267,6 +268,11 @@ function FeePeriodDetail() {
           {!deleted && !voluntary && (
             <Button size="small" icon={<EditOutlined />} onClick={() => openEditAmount(bill)}>
               Nhập tiền
+            </Button>
+          )}
+          {!deleted && Number(bill.amountPaid) > 0 && (
+            <Button size="small" icon={<RollbackOutlined />} onClick={() => openRefund(bill)}>
+              Hoàn tiền
             </Button>
           )}
           {bill.paymentProofUrl && (
@@ -440,7 +446,23 @@ function FeePeriodDetail() {
           </Typography.Paragraph>
         )}
         <Form form={form} layout="vertical">
-          <Form.Item name="amountPaid" label="Số tiền thực nộp (₫)" rules={[{ required: true, message: 'Nhập số tiền' }]}>
+          <Form.Item
+            name="amountPaid"
+            label="Số tiền thực nộp (₫)"
+            rules={[
+              { required: true, message: 'Nhập số tiền' },
+              {
+                validator: (_, value) => {
+                  if (value != null && paying && !voluntary && Number(value) > Number(paying.remaining)) {
+                    return Promise.reject(
+                      new Error(`Số tiền nộp không được vượt quá số còn thiếu (${formatMoney(paying.remaining)})`)
+                    );
+                  }
+                  return Promise.resolve();
+                },
+              },
+            ]}
+          >
             <InputNumber
               min={1}
               max={voluntary || !paying ? undefined : Number(paying.remaining)}
@@ -472,10 +494,33 @@ function FeePeriodDetail() {
         forceRender
       >
         <Typography.Paragraph type="secondary">
-          Dùng khi thu nhầm. Các lần nộp cũ vẫn được giữ, hệ thống ghi thêm 1 dòng hoàn tiền.
+          {refunding ? (
+            <>
+              Đã nộp <b>{formatMoney(refunding.amountPaid)}</b>. Nhập số tiền muốn hoàn (tối đa{' '}
+              {formatMoney(refunding.amountPaid)}). Các lần nộp cũ vẫn được giữ.
+            </>
+          ) : (
+            'Dùng khi thu nhầm. Các lần nộp cũ vẫn được giữ, hệ thống ghi thêm 1 dòng hoàn tiền.'
+          )}
         </Typography.Paragraph>
         <Form form={refundForm} layout="vertical">
-          <Form.Item name="amount" label="Số tiền hoàn (₫)" rules={[{ required: true, message: 'Nhập số tiền' }]}>
+          <Form.Item
+            name="amount"
+            label="Số tiền hoàn (₫)"
+            rules={[
+              { required: true, message: 'Nhập số tiền' },
+              {
+                validator: (_, value) => {
+                  if (value != null && refunding && Number(value) > Number(refunding.amountPaid)) {
+                    return Promise.reject(
+                      new Error(`Số tiền hoàn không được vượt quá số đã nộp (${formatMoney(refunding.amountPaid)})`)
+                    );
+                  }
+                  return Promise.resolve();
+                },
+              },
+            ]}
+          >
             <InputNumber min={1} max={refunding ? Number(refunding.amountPaid) : undefined} {...moneyInputProps} />
           </Form.Item>
           <Form.Item

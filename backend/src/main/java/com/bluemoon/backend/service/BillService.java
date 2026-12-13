@@ -12,6 +12,7 @@ import com.bluemoon.backend.entity.FeePeriod;
 import com.bluemoon.backend.entity.FeeType;
 import com.bluemoon.backend.entity.Payment;
 import com.bluemoon.backend.entity.User;
+import com.bluemoon.backend.enums.ApartmentStatus;
 import com.bluemoon.backend.enums.BillStatus;
 import com.bluemoon.backend.exception.BadRequestException;
 import com.bluemoon.backend.exception.ConflictException;
@@ -70,8 +71,8 @@ public class BillService {
     }
 
     /**
-     * Tạo hóa đơn cho mọi căn hộ chưa có hóa đơn trong đợt thu.
-     * Phí gửi xe: chỉ tạo cho căn hộ đang gửi loại xe đó. Trả về số hóa đơn đã tạo.
+     * Tạo hóa đơn cho mọi căn hộ đang có chủ (OCCUPIED) chưa có hóa đơn trong đợt thu.
+     * Căn hộ trống / chưa có chủ sẽ không tạo hóa đơn. Phí gửi xe chỉ tạo cho căn hộ đang gửi loại xe đó.
      */
     @Transactional
     public int generateBills(FeePeriod period) {
@@ -83,8 +84,11 @@ public class BillService {
 
         List<Bill> bills = new ArrayList<>();
         for (Apartment apartment : apartmentRepository.findAll()) {
+            boolean hasOwner = apartment.getStatus() == ApartmentStatus.OCCUPIED
+                    && apartment.getOwnerName() != null
+                    && !apartment.getOwnerName().isBlank();
             long vehicles = vehicleCounts.getOrDefault(apartment.getId(), 0L);
-            if (billed.contains(apartment.getId()) || (feeType.getVehicleType() != null && vehicles == 0)) {
+            if (!hasOwner || billed.contains(apartment.getId()) || (feeType.getVehicleType() != null && vehicles == 0)) {
                 continue;
             }
             FeeCalculator.Result result = feeCalculator.calculate(apartment, feeType, period.getUnitPrice(), vehicles);
@@ -104,7 +108,7 @@ public class BillService {
         return bills.size();
     }
 
-    /** Ghi nhận 1 lần nộp tiền; nộp đủ thì hóa đơn chuyển sang PAID, chưa đủ thì PARTIAL. */
+    /** Ghi nhận 1 lần nộp tiền; khoản bắt buộc không được vượt quá số tiền còn thiếu. */
     @Transactional
     public BillDetail addPayment(Long billId, PaymentCreateRequest request, String collectorUsername) {
         Bill bill = billRepository.findForUpdate(billId).orElseThrow(() -> notFound(billId));
@@ -115,7 +119,7 @@ public class BillService {
             }
             if (amount.compareTo(bill.getRemaining()) > 0) {
                 throw new BadRequestException("Số tiền nộp vượt quá số còn thiếu ("
-                        + bill.getRemaining().stripTrailingZeros().toPlainString() + "đ)");
+                        + VehicleBillingService.money(bill.getRemaining()) + ")");
             }
         }
         savePayment(bill, amount, request.paymentDate() == null ? LocalDate.now() : request.paymentDate(),

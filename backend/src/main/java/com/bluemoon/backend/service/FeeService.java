@@ -5,6 +5,7 @@ import com.bluemoon.backend.entity.Bill;
 import com.bluemoon.backend.entity.FeePeriod;
 import com.bluemoon.backend.entity.FeeType;
 import com.bluemoon.backend.entity.User;
+import com.bluemoon.backend.enums.ApartmentStatus;
 import com.bluemoon.backend.enums.BillStatus;
 import com.bluemoon.backend.enums.CalculationMethod;
 import com.bluemoon.backend.enums.FeePeriodStatus;
@@ -187,6 +188,9 @@ public class FeeService {
         FeePeriod period = feePeriod(periodId);
         List<Bill> unpaidBills = billRepository.search(periodId, null, null).stream()
                 .filter(b -> b.getStatus() != BillStatus.PAID)
+                .filter(b -> b.getApartment().getStatus() == ApartmentStatus.OCCUPIED
+                        && b.getApartment().getOwnerName() != null
+                        && !b.getApartment().getOwnerName().isBlank())
                 .toList();
         if (unpaidBills.isEmpty()) {
             return Map.of("notifiedCount", 0, "unpaidCount", 0,
