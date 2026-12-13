@@ -11,5 +11,7 @@ public interface ActivityLogRepository extends JpaRepository<ActivityLog, Long> 
 
     List<ActivityLog> findTop100ByOrderByCreatedAtDesc();
 
+    boolean existsByUsernameNot(String username);
+
     List<ActivityLog> findTop100ByTargetTypeOrderByCreatedAtDesc(String targetType);
 }

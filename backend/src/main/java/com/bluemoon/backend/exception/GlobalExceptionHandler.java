@@ -83,6 +83,11 @@ public class GlobalExceptionHandler {
     }
 
     /** Lỗi không lường trước: chỉ ghi log phía server, không lộ stacktrace/SQL ra trình duyệt. */
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Map<String, Object>> handleMethodNotSupported(Exception ex, HttpServletRequest request) {
+        return build(HttpStatus.METHOD_NOT_ALLOWED, "Chức năng này không hỗ trợ phương thức " + request.getMethod(), request);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleUnexpected(Exception ex, HttpServletRequest request) {
         log.error("Lỗi hệ thống tại {}: {}", request.getRequestURI(), ex.getMessage(), ex);

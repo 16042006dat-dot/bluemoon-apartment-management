@@ -31,6 +31,8 @@ import static org.junit.jupiter.api.Assertions.*;
         "bluemoon.admin.password=TestAdmin123",
         "bluemoon.admin.email=",
         "bluemoon.seed.enabled=true",
+        "bluemoon.security.rate-limit.enabled=false",
+        "bluemoon.storage.image-dir=target/test-images",
         "bluemoon.seed.fees-enabled=true"
 })
 @Transactional
@@ -46,21 +48,26 @@ class FeeDataSeederTest {
     @Autowired private PaymentRepository payments;
     @Autowired private DataSeeder dataSeeder;
     @Autowired private FeeDataSeeder feeDataSeeder;
+    @Autowired private ExtraDataSeeder extraDataSeeder;
+    @Autowired private FeedbackRepository feedbacks;
+    @Autowired private NotificationRepository notifications;
+    @Autowired private ActivityLogRepository activityLogs;
 
     @Test
     void fillsEveryTableOnceOnly() {
         List<JpaRepository<?, Long>> tables =
-                List.of(apartments, residents, users, vehicles, feeTypes, feePeriods, bills, payments);
+                List.of(apartments, residents, users, vehicles, feeTypes, feePeriods, bills, payments, feedbacks, notifications, activityLogs);
         List<Long> counts = tables.stream().map(JpaRepository::count).toList();
-        System.out.println("Seed (apartments, residents, users, vehicles, fee_types, fee_periods, bills, payments) = " + counts);
+        System.out.println("Seed (apartments, residents, users, vehicles, fee_types, fee_periods, bills, payments, feedbacks, notifications, activity_logs) = " + counts);
         System.out.println("Bills by status = " + bills.findAll().stream()
                 .collect(Collectors.groupingBy(Bill::getStatus, Collectors.counting())));
         assertTrue(counts.stream().allMatch(c -> c > 0), counts.toString());
-        assertEquals(5, feeTypes.count());
-        assertEquals(14, feePeriods.count(), "4 loại phí x 3 tháng + 2 đợt từ thiện");
+        assertEquals(8, feeTypes.count());
+        assertEquals(23, feePeriods.count(), "7 loại phí x 3 tháng + 2 đợt từ thiện");
 
         dataSeeder.run();
         feeDataSeeder.run();
+        extraDataSeeder.run();
         assertEquals(counts, tables.stream().map(JpaRepository::count).toList(), "khởi động lại không được tạo trùng");
     }
 
@@ -93,7 +100,8 @@ class FeeDataSeederTest {
         for (FeePeriod period : feePeriods.findAll()) {
             FeeType type = period.getFeeType();
             List<Bill> periodBills = bills.search(period.getId(), null, null);
-            long expected = type.getVehicleType() == null ? apartments.count()
+            long occupied = apartments.findAll().stream().filter(a -> a.getStatus() == ApartmentStatus.OCCUPIED).count();
+            long expected = type.getVehicleType() == null ? occupied
                     : activeVehicles.keySet().stream().filter(k -> k.endsWith("/" + type.getVehicleType())).count();
             assertEquals(expected, periodBills.size(), type.getName());
 
@@ -103,11 +111,50 @@ class FeeDataSeederTest {
                     assertEquals(0, bill.getRemaining().signum(), "khoản tự nguyện không có dư nợ");
                     continue;
                 }
+                if (type.getCalculationMethod() == CalculationMethod.UTILITY) {
+                    assertTrue(bill.getAmountDue().signum() > 0, "điện / nước / Internet có số tiền cụ thể");
+                    continue;
+                }
                 BigDecimal quantity = type.getVehicleType() == null ? bill.getApartment().getArea()
                         : BigDecimal.valueOf(activeVehicles.get(bill.getApartment().getId() + "/" + type.getVehicleType()));
                 assertEquals(0, quantity.multiply(period.getUnitPrice()).compareTo(bill.getAmountDue()));
             }
         }
+    }
+
+    @Test
+    void newColumnsAndTablesAreFilled() {
+        for (Resident r : residents.findAll()) {
+            assertNotNull(r.getGender(), r.getFullName());
+            if (r.getStatus() != ResidentStatus.RESIDENT) {
+                assertNotNull(r.getTempStartDate());
+                assertTrue(r.getTempEndDate().isAfter(r.getTempStartDate()));
+                assertNotNull(r.getTempNote());
+            }
+        }
+        assertTrue(residents.findAll().stream().anyMatch(r -> r.getStatus() == ResidentStatus.TEMP_RESIDENT));
+        assertTrue(residents.findAll().stream().anyMatch(r -> r.getStatus() == ResidentStatus.TEMP_AWAY));
+
+        for (User u : users.findAll()) {
+            if (u.getRole() == Role.USER) {
+                assertNotNull(u.getIdCard(), u.getUsername());
+                assertNotNull(u.getGender(), u.getUsername());
+            }
+        }
+        List<String> avatars = users.findAll().stream().map(User::getAvatarUrl).filter(java.util.Objects::nonNull).toList();
+        assertFalse(avatars.isEmpty());
+        List<Bill> withProof = bills.findAll().stream().filter(b -> b.getPaymentProofUrl() != null).toList();
+        assertFalse(withProof.isEmpty());
+        assertTrue(withProof.stream().anyMatch(b -> b.getStatus() != BillStatus.PAID), "có ảnh chuyển khoản chờ xác nhận");
+        for (String url : java.util.stream.Stream.concat(avatars.stream(), withProof.stream().map(Bill::getPaymentProofUrl)).toList()) {
+            assertTrue(java.nio.file.Files.isRegularFile(java.nio.file.Path.of("target/test-images", url.substring("/images/".length()))), url);
+        }
+
+        assertTrue(feedbacks.countByStatus("PENDING") > 0);
+        assertTrue(feedbacks.countByStatus("RESOLVED") > 0);
+        assertTrue(notifications.findAll().stream().anyMatch(n -> n.getTitle().startsWith("Nhắc nộp")));
+        assertTrue(activityLogs.existsByUsernameNot("system"));
+        assertTrue(activityLogs.findAll().stream().allMatch(l -> !l.getCreatedAt().isAfter(java.time.LocalDateTime.now())));
     }
 
     @Test

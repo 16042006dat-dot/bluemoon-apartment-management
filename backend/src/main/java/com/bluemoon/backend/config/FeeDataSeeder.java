@@ -23,11 +23,13 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 
 /**
  * Dữ liệu mẫu phần thu phí, chạy sau DataSeeder: kế toán, xe gửi, loại phí, đợt thu, hóa đơn, lịch sử nộp tiền.
  * Đợt thu gồm 2 tháng trước (gần như đã thu xong) và tháng hiện tại (đang thu dở).
+ * Thu hộ điện / nước / Internet được tạo riêng khi DB chưa có đợt nào của các khoản này (kể cả DB cũ đã có dữ liệu).
  * Hóa đơn do chính BillService sinh ra nên số tiền luôn đúng công thức của ứng dụng.
  * Chỉ chạy khi DB chưa có đợt thu nào, nên không động vào dữ liệu thu phí đã có.
  * Tắt riêng phần này bằng BLUEMOON_SEED_FEES_ENABLED=false trong .env.
@@ -43,6 +45,8 @@ public class FeeDataSeeder implements CommandLineRunner {
     private static final String[] CARS = {"Toyota Vios", "Hyundai Accent", "Mazda CX-5", "Kia Seltos", "Honda City", "VinFast VF 5", "VinFast VF 8"};
     private static final String[] PAY_NOTES = {"Chuyển khoản", "Tiền mặt", null};
     private static final BigDecimal SPLIT_FROM = new BigDecimal("500000");
+    private static final BigDecimal ELECTRICITY_PRICE = new BigDecimal("3000");  // đ / kWh
+    private static final BigDecimal WATER_PRICE = new BigDecimal("15000");       // đ / m3
 
     /** Thói quen nộp tiền của một hộ, giữ nguyên qua các đợt. */
     private enum Habit { ON_TIME, LATE, IN_DEBT }
@@ -61,10 +65,15 @@ public class FeeDataSeeder implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) {
-        if (feePeriodRepository.count() > 0) {
-            return;
+        if (feePeriodRepository.count() == 0) {
+            seedFees(accountant());
         }
-        User collector = accountant();
+        if (!feePeriodRepository.existsByFeeTypeCalculationMethod(CalculationMethod.UTILITY)) {
+            seedUtilities(accountant());
+        }
+    }
+
+    private void seedFees(User collector) {
         if (vehicleRepository.count() == 0) {
             seedVehicles();
         }
@@ -116,6 +125,52 @@ public class FeeDataSeeder implements CommandLineRunner {
         user.setEnabled(true);
         user.setPassword(passwordEncoder.encode(DataSeeder.randomPassword()));
         return userRepository.save(user);
+    }
+
+    // ------------------------------ Thu hộ điện, nước, Internet ------------------------------
+
+    /**
+     * 3 tháng gần nhất cho mỗi khoản thu hộ có trong danh mục. Điện / nước tính theo số người và diện tích,
+     * Internet lấy đơn giá trọn gói của loại phí.
+     */
+    private void seedUtilities(User collector) {
+        Map<Long, Long> members = residentRepository.findAll().stream()
+                .filter(r -> r.getStatus() != ResidentStatus.TEMP_AWAY)
+                .collect(Collectors.groupingBy(r -> r.getApartment().getId(), Collectors.counting()));
+        LocalDate today = LocalDate.now();
+        YearMonth thisMonth = YearMonth.from(today);
+        int periods = 0;
+        for (FeeType feeType : feeTypeRepository.findAll()) {
+            if (feeType.getCalculationMethod() != CalculationMethod.UTILITY) {
+                continue;
+            }
+            String name = feeType.getName().toLowerCase(Locale.ROOT);
+            BigDecimal unit = name.contains("điện") ? ELECTRICITY_PRICE : name.contains("nước") ? WATER_PRICE : null;
+            for (int monthsAgo = 2; monthsAgo >= 0; monthsAgo--) {
+                YearMonth month = thisMonth.minusMonths(monthsAgo);
+                String periodName = String.format("Tháng %02d/%d", month.getMonthValue(), month.getYear());
+                if (feePeriodRepository.existsByFeeTypeIdAndNameAndDeletedAtIsNull(feeType.getId(), periodName)) {
+                    continue;
+                }
+                periods++;
+                seedPeriod(feeType, periodName, month, monthsAgo, collector, today, (bill, rnd) -> {
+                    if (unit == null) {
+                        return; // Internet: trọn gói theo đơn giá
+                    }
+                    long people = Math.max(1, members.getOrDefault(bill.getApartment().getId(), 1L));
+                    int area = bill.getApartment().getArea().intValue();
+                    long used = unit == ELECTRICITY_PRICE
+                            ? people * 55 + area + rnd.nextInt(80)   // kWh
+                            : people * 4 + rnd.nextInt(4);           // m3
+                    bill.setQuantity(BigDecimal.valueOf(used));
+                    bill.setAmountDue(unit.multiply(BigDecimal.valueOf(used)));
+                    bill.setStatus(BillService.statusOf(bill));
+                });
+            }
+        }
+        if (periods > 0) {
+            log.info("FeeDataSeeder: tạo {} đợt thu hộ điện / nước / Internet", periods);
+        }
     }
 
     // ------------------------------ Xe gửi ------------------------------
@@ -186,6 +241,12 @@ public class FeeDataSeeder implements CommandLineRunner {
     }
 
     private void seedPeriod(FeeType feeType, String name, YearMonth month, int monthsAgo, User collector, LocalDate today) {
+        seedPeriod(feeType, name, month, monthsAgo, collector, today, (bill, rnd) -> { });
+    }
+
+    /** adjust: chỉnh số tiền từng hóa đơn trước khi sinh các lần nộp (dùng cho điện, nước). */
+    private void seedPeriod(FeeType feeType, String name, YearMonth month, int monthsAgo, User collector, LocalDate today,
+                            BiConsumer<Bill, Random> adjust) {
         FeePeriod period = new FeePeriod();
         period.setFeeType(feeType);
         period.setName(name);
@@ -202,6 +263,7 @@ public class FeeDataSeeder implements CommandLineRunner {
         List<Payment> payments = new ArrayList<>();
         for (Bill bill : billRepository.search(period.getId(), null, null)) {
             Random rnd = random(bill.getApartment(), feeType.getName() + name);
+            adjust.accept(bill, rnd);
             boolean vacant = bill.getApartment().getStatus() == ApartmentStatus.EMPTY;
             List<BigDecimal> amounts = bill.getAmountDue() == null
                     ? donation(rnd, vacant)

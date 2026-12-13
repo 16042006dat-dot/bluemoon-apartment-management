@@ -50,6 +50,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         "bluemoon.admin.password=TestAdmin123",
         "bluemoon.admin.email=",
         "bluemoon.seed.enabled=true",
+        "bluemoon.security.rate-limit.enabled=false",
+        "bluemoon.storage.image-dir=target/test-images",
         "bluemoon.seed.fees-enabled=false"
 })
 @AutoConfigureMockMvc
@@ -61,6 +63,9 @@ class BlueMoonIntegrationTest {
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private EntityManager entityManager;
     @MockitoBean private OtpService otpService;
+
+    /** Số căn có người ở trong dữ liệu mẫu (50 căn, 8 căn trống): chỉ căn này mới có hóa đơn. */
+    private static final int OCCUPIED = 42;
 
     private String admin;
 
@@ -112,7 +117,7 @@ class BlueMoonIntegrationTest {
         int feeType = createFeeType("Phí dịch vụ", "PER_M2", 7000);
         int period = createPeriod(feeType, "Tháng 12/2026");
         String bills = ok("GET", "/api/admin/bills?feePeriodId=" + period, null, admin);
-        assertEquals(50, size(bills));
+        assertEquals(OCCUPIED, size(bills));
 
         int apartment = read(bills, "$[0].apartmentId");
         double area = number(ok("GET", "/api/admin/apartments/" + apartment, null, admin), "$.area");
@@ -130,11 +135,11 @@ class BlueMoonIntegrationTest {
         call(409, "POST", pay, "{\"amountPaid\":1000}", admin);              // đã đóng đủ
 
         String stats = ok("GET", "/api/admin/statistics/contributions?feePeriodId=" + period, null, admin);
-        assertEquals(50, number(stats, "$.totalBills"));
+        assertEquals(OCCUPIED, number(stats, "$.totalBills"));
         assertEquals(1, number(stats, "$.paidBills"));
         assertEquals(due, number(stats, "$.totalCollected"), 0.01);
-        assertEquals(2.0, number(stats, "$.completionRate"), 0.001);
-        assertEquals(49, number(stats, "$.unpaid.length()"));
+        assertEquals(Math.round(1000.0 / OCCUPIED) / 10.0, number(stats, "$.completionRate"), 0.001); // 1 hóa đơn đã đóng
+        assertEquals(OCCUPIED - 1, number(stats, "$.unpaid.length()"));
         ok("GET", "/api/admin/statistics/export?feePeriodId=" + period, null, admin);
 
         call(409, "DELETE", "/api/admin/fee-periods/" + period, null, admin); // đã có người nộp
@@ -281,12 +286,12 @@ class BlueMoonIntegrationTest {
         call(201, "POST", payUrl(ok("GET", "/api/admin/bills?feePeriodId=" + fixed, null, admin)), "{\"amountPaid\":1000}", admin);
 
         String stats = ok("GET", "/api/admin/statistics/contributions", null, admin);
-        assertEquals(50, number(stats, "$.totalBills"));
-        assertEquals(2.0, number(stats, "$.completionRate"), 0.001);
+        assertEquals(OCCUPIED, number(stats, "$.totalBills"));
+        assertEquals(Math.round(1000.0 / OCCUPIED) / 10.0, number(stats, "$.completionRate"), 0.001); // 1 hóa đơn đã đóng
         assertEquals(51000, number(stats, "$.totalCollected"));
         assertEquals(1000, number(stats, "$.requiredCollected"));
         assertEquals(50000, number(stats, "$.voluntaryCollected"));
-        assertEquals(49000, number(stats, "$.totalOutstanding"));
+        assertEquals((OCCUPIED - 1) * 1000, number(stats, "$.totalOutstanding"));
         String rate = "$.periods[?(@.feePeriodId==" + fund + ")].completionRate";
         assertNull(((List<?>) read(stats, rate)).getFirst());
     }
@@ -374,11 +379,11 @@ class BlueMoonIntegrationTest {
         String url = "/api/admin/statistics/contributions";
         assertEquals(3, number(ok("GET", url, null, admin), "$.periods.length()"));
         String january = ok("GET", url + "?month=2020-01", null, admin);
-        assertEquals(50000, number(january, "$.totalDue"));
+        assertEquals(OCCUPIED * 1000, number(january, "$.totalDue"));
         assertEquals("Tháng 01/2020", text(january, "$.periods[0].name"));
         assertEquals(2, number(ok("GET", url + "?feeTypeId=" + service, null, admin), "$.periods.length()"));
         String both = ok("GET", url + "?month=" + YearMonth.now() + "&feeTypeId=" + cleaning, null, admin);
-        assertEquals(100000, number(both, "$.totalDue"));
+        assertEquals(OCCUPIED * 2000, number(both, "$.totalDue"));
         assertEquals(0, number(ok("GET", url + "?month=2020-01&feeTypeId=" + cleaning, null, admin), "$.totalBills"));
         call(400, "GET", url + "?month=abc", null, admin);
         ok("GET", "/api/admin/statistics/export?month=2020-01&feeTypeId=" + service, null, admin);
@@ -407,7 +412,7 @@ class BlueMoonIntegrationTest {
         call(204, "DELETE", url, null, admin);
 
         assertRows("fee_periods", 1);
-        assertRows("bills", 50);
+        assertRows("bills", OCCUPIED);
         call(404, "GET", url, null, admin);
         call(404, "DELETE", url, null, admin);
         call(404, "POST", url + "/bills", null, admin);
@@ -432,9 +437,9 @@ class BlueMoonIntegrationTest {
         call(409, "POST", url + "/restore", null, admin);
         call(204, "DELETE", "/api/admin/fee-periods/" + again, null, admin);
 
-        assertEquals(49, number(ok("POST", url + "/restore", null, admin), "$.billCount"), "hóa đơn xóa riêng không tự quay lại");
+        assertEquals(OCCUPIED - 1, number(ok("POST", url + "/restore", null, admin), "$.billCount"), "hóa đơn xóa riêng không tự quay lại");
         ok("POST", first + "/restore", null, admin);
-        assertEquals(50, number(ok("GET", url, null, admin), "$.billCount"));
+        assertEquals(OCCUPIED, number(ok("GET", url, null, admin), "$.billCount"));
         call(404, "POST", url + "/restore", null, admin);
     }
 
@@ -461,7 +466,7 @@ class BlueMoonIntegrationTest {
         assertRows("payments", 3);
         call(404, "POST", bill + "/payments", "{\"amountPaid\":1000}", admin);
         call(404, "POST", bill + "/refunds", "{\"amount\":1,\"reason\":\"x\"}", admin);
-        assertEquals(49, size(ok("GET", list, null, admin)));
+        assertEquals(OCCUPIED - 1, size(ok("GET", list, null, admin)));
         assertEquals(1, size(ok("GET", list + "&deleted=true", null, admin)));
         assertEquals(3, number(ok("GET", bill, null, admin), "$.payments.length()"), "vẫn tra được lịch sử thu tiền");
 

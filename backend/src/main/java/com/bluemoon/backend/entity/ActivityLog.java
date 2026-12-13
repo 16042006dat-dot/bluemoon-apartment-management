@@ -42,6 +42,8 @@ public class ActivityLog {
 
     @PrePersist
     protected void onCreate() {
-        createdAt = LocalDateTime.now();
+        if (createdAt == null) { // dữ liệu mẫu có thể đặt sẵn thời điểm trong quá khứ
+            createdAt = LocalDateTime.now();
+        }
     }
 }

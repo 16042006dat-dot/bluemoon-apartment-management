@@ -287,6 +287,7 @@ public class DataSeeder implements CommandLineRunner {
         Resident resident = new Resident();
         resident.setApartment(apartment);
         resident.setFullName(fullName);
+        resident.setGender(male ? ExtraDataSeeder.MALE : ExtraDataSeeder.FEMALE);
         resident.setDob(dob);
         resident.setRelation(relation);
         resident.setStatus(ResidentStatus.RESIDENT);

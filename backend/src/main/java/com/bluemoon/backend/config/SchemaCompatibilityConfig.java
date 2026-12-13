@@ -72,6 +72,8 @@ public class SchemaCompatibilityConfig {
         private static final Map<String, String> RESIDENT_EXTRA_COLUMNS = new LinkedHashMap<>();
         private static final Map<String, String> USER_EXTRA_COLUMNS = new LinkedHashMap<>();
         private static final Map<String, String> BILL_EXTRA_COLUMNS = new LinkedHashMap<>();
+        private static final Map<String, String> PERIOD_EXTRA_COLUMNS = new LinkedHashMap<>();
+        private static final Map<String, String> VEHICLE_EXTRA_COLUMNS = new LinkedHashMap<>();
         static {
             RESIDENT_EXTRA_COLUMNS.put("gender", "VARCHAR(10) NULL");
             RESIDENT_EXTRA_COLUMNS.put("temp_start_date", "DATE NULL");
@@ -82,8 +84,17 @@ public class SchemaCompatibilityConfig {
             USER_EXTRA_COLUMNS.put("gender", "VARCHAR(10) NULL");
             USER_EXTRA_COLUMNS.put("avatar_url", "VARCHAR(255) NULL");
 
+            BILL_EXTRA_COLUMNS.put("note", "VARCHAR(500) NULL");
             BILL_EXTRA_COLUMNS.put("payment_proof_url", "VARCHAR(255) NULL");
             BILL_EXTRA_COLUMNS.put("payment_proof_uploaded_at", "DATETIME NULL");
+
+            // Xóa mềm (deleted_key = 0: dòng đang dùng)
+            for (Map<String, String> columns : java.util.List.of(BILL_EXTRA_COLUMNS, PERIOD_EXTRA_COLUMNS, VEHICLE_EXTRA_COLUMNS)) {
+                columns.put("deleted_at", "DATETIME NULL");
+                columns.put("deleted_by", "BIGINT NULL");
+                columns.put("deleted_key", "BIGINT NOT NULL DEFAULT 0");
+            }
+            VEHICLE_EXTRA_COLUMNS.put("covering_bill_id", "BIGINT NULL");
         }
 
         private final DataSource dataSource;
@@ -106,6 +117,8 @@ public class SchemaCompatibilityConfig {
                 ensureColumns(conn, meta, catalog, schema, "residents", RESIDENT_EXTRA_COLUMNS);
                 ensureColumns(conn, meta, catalog, schema, "users", USER_EXTRA_COLUMNS);
                 ensureColumns(conn, meta, catalog, schema, "bills", BILL_EXTRA_COLUMNS);
+                ensureColumns(conn, meta, catalog, schema, "fee_periods", PERIOD_EXTRA_COLUMNS);
+                ensureColumns(conn, meta, catalog, schema, "vehicles", VEHICLE_EXTRA_COLUMNS);
             }
         }
 
