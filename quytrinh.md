@@ -51,8 +51,6 @@ bluemoon-apartment-management/
 │       ├── styles/           # theme.css
 │       └── utils/            # format.js (tiền tệ, ngày giờ), constants.js, form.js
 ├── image/                    # Ảnh tải lên: avatars/, payment-proofs/
-├── docs/
-│   └── HE_THONG_VA_LO_TRINH.md   # Bản đặc tả hệ thống, DB, API và lộ trình từng bước
 ├── docker-compose.yml        # Khởi chạy MySQL 8.0
 └── .env.example              # Mẫu biến môi trường (copy sang .env)
 ```
