@@ -251,7 +251,7 @@ function Dashboard() {
               {getGreeting()}, {user?.fullName || user?.username || 'BlueMoon Admin'}!
             </Typography.Title>
             <Typography.Text style={{ color: 'rgba(226, 232, 240, 0.86)', fontSize: 14.5 }}>
-              Chào mừng đến với hệ thống quản lý chung cư hạng sang BlueMoon. Theo dõi toàn diện căn hộ, nhân khẩu,
+              Chào mừng đến với Hệ thống quản lý chung cư BlueMoon. Theo dõi toàn diện căn hộ, nhân khẩu,
               phương tiện và doanh thu theo thời gian thực.
             </Typography.Text>
             <Flex gap={10} style={{ marginTop: 18 }} wrap>

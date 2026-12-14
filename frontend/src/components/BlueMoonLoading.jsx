@@ -1,6 +1,6 @@
 import { Flex, Typography } from 'antd';
 
-/** Màn hình chờ tải dữ liệu của hệ thống BlueMoon. */
+/** Màn hình chờ tải dữ liệu của Hệ thống quản lý chung cư BlueMoon. */
 function BlueMoonLoading({ tip = 'BlueMoon is loading...', minHeight = 280 }) {
   return (
     <Flex vertical align="center" justify="center" gap={16} style={{ minHeight, width: '100%' }}>

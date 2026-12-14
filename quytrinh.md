@@ -1,4 +1,4 @@
-# Hệ thống Quản lý Chung cư BlueMoon
+# Hệ thống quản lý chung cư BlueMoon
 
 Ứng dụng Web quản lý căn hộ, nhân khẩu, phương tiện gửi xe, thu phí và thống kê báo cáo cho chung cư **BlueMoon** (Bài tập lớn môn Nhập môn Công nghệ phần mềm — Nhóm 3).
 

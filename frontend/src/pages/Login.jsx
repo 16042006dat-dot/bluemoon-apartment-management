@@ -64,7 +64,7 @@ function Login() {
               Welcome to BlueMoon
             </Typography.Title>
             <Typography.Text style={{ color: '#5C677D', fontSize: 13.5 }}>
-              Hệ thống quản lý chung cư cao cấp thông minh
+              Hệ thống quản lý chung cư BlueMoon
             </Typography.Text>
           </Flex>
 

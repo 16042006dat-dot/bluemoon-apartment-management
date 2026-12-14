@@ -1,4 +1,4 @@
-# Hướng dẫn cài đặt và chạy BlueMoon
+# Hướng dẫn cài đặt và chạy Hệ thống quản lý chung cư BlueMoon
 
 Dự án gồm 3 phần, chạy theo thứ tự:
 

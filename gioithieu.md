@@ -1,4 +1,4 @@
-# Giới thiệu dự án: Phần mềm Quản lý Thu phí Chung cư BlueMoon
+# Giới thiệu dự án: Hệ thống quản lý chung cư BlueMoon
 
 Bài tập lớn môn **Nhập môn Công nghệ phần mềm**, Nhóm 3.
 

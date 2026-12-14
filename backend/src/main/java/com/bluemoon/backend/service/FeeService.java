@@ -216,7 +216,7 @@ public class FeeService {
                     + "- Loại phí: " + period.getFeeType().getName() + "\n"
                     + "- Đợt thu: " + period.getName() + " (hạn: " + period.getEndDate() + ")\n"
                     + "- Số tiền cần đóng: " + remainingText + "\n\n"
-                    + "Vui lòng đăng nhập hệ thống BlueMoon để xem chi tiết và thanh toán.\n"
+                    + "Vui lòng đăng nhập Hệ thống quản lý chung cư BlueMoon để xem chi tiết và thanh toán.\n"
                     + "Trân trọng,\nBan quản trị chung cư BlueMoon";
             for (User u : recipients) {
                 notificationService.create(u, title, shortMsg);
